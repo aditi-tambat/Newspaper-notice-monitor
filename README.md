@@ -1,4 +1,4 @@
-# Newspaper land-notice monitor
+# Newspaper land-notice monitor System
 
 An [n8n](https://n8n.io) automation that reads regional-language newspapers every day, finds the legal and land notices printed in them, extracts the structured details, verifies its own output against the source document, and sends a daily digest.
 
