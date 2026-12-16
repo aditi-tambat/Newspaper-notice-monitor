@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" viewBox="0 0 700 600" role="img">
+<title>The daily digest email</title>
+<desc>A sample of the digest. A dark header carries the title and date, then three counts: new items, items to check, pages read. Each notice is a card headed by its location, with parcel, owner, objection period, advocate and summary beneath, and a link back to the page it came from. A flagged notice carries an amber edge and a chip naming what the checks caught. A short list at the foot records which papers were read.</desc>
+<style>
+.hw{font:500 15px -apple-system,Segoe UI,Arial,sans-serif;fill:#ffffff}
+.hs{font:11px -apple-system,Segoe UI,Arial,sans-serif;fill:#9ca3af}
+.big{font:500 19px -apple-system,Segoe UI,Arial,sans-serif;fill:#111827}
+.cap{font:9px -apple-system,Segoe UI,Arial,sans-serif;fill:#6b7280;letter-spacing:.5px}
+.kind{font:9px -apple-system,Segoe UI,Arial,sans-serif;fill:#6b7280;letter-spacing:.6px}
+.loc{font:500 14px -apple-system,Segoe UI,Arial,sans-serif;fill:#111827}
+.k{font:11px -apple-system,Segoe UI,Arial,sans-serif;fill:#6b7280}
+.v{font:11px -apple-system,Segoe UI,Arial,sans-serif;fill:#111827}
+.warn{font:11px -apple-system,Segoe UI,Arial,sans-serif;fill:#92400e}
+.src{font:10px -apple-system,Segoe UI,Arial,sans-serif;fill:#6b7280}
+.lnk{font:10px -apple-system,Segoe UI,Arial,sans-serif;fill:#1d4ed8}
+.sec{font:500 11px -apple-system,Segoe UI,Arial,sans-serif;fill:#111827}
+.ft{font:9.5px -apple-system,Segoe UI,Arial,sans-serif;fill:#9ca3af}
+</style>
+<rect width="700" height="600" fill="#f3f4f6"/>
+<rect x="20" y="16" width="660" height="568" fill="#ffffff"/>
+
+<rect x="20" y="16" width="660" height="66" fill="#111827"/>
+<text class="hw" x="42" y="44">Daily land-notice digest</text>
+<text class="hs" x="42" y="64">Coverage area &#183; 31 January 2026</text>
+
+<rect x="42" y="100" width="206" height="48" fill="#f9fafb" stroke="#e5e7eb"/>
+<text class="big" x="145" y="122" text-anchor="middle">3</text>
+<text class="cap" x="145" y="138" text-anchor="middle">NEW ITEMS</text>
+<rect x="258" y="100" width="206" height="48" fill="#f9fafb" stroke="#e5e7eb"/>
+<text class="big" x="361" y="122" text-anchor="middle">1</text>
+<text class="cap" x="361" y="138" text-anchor="middle">TO CHECK</text>
+<rect x="474" y="100" width="206" height="48" fill="#f9fafb" stroke="#e5e7eb"/>
+<text class="big" x="577" y="122" text-anchor="middle">14</text>
+<text class="cap" x="577" y="138" text-anchor="middle">PAGES READ</text>
+
+<rect x="42" y="166" width="4" height="98" fill="#15803d"/>
+<rect x="46" y="166" width="612" height="98" fill="#ffffff" stroke="#e5e7eb"/>
+<text class="kind" x="64" y="186">1 &#183; LEGAL/PUBLIC NOTICE &#183; TITLE VERIFICATION</text>
+<text class="loc" x="64" y="206">Village Alpha, Taluka A, Example district</text>
+<text class="k" x="64" y="226">Parcel</text><text class="v" x="176" y="226">Survey 41 / Hissa 2 &#8211; 0-53-00 He.Are</text>
+<text class="k" x="64" y="242">Owner / seller</text><text class="v" x="176" y="242">Owner name one</text>
+<text class="k" x="400" y="226">Objection period</text><text class="v" x="506" y="226">14 days</text>
+<text class="k" x="400" y="242">Advocate</text><text class="v" x="506" y="242">Advocate name one</text>
+<line x1="64" y1="250" x2="640" y2="250" stroke="#f3f4f6"/>
+<text class="src" x="64" y="260">Paper One &#183; District &#183; 2026-01-31 &#183; page 4</text>
+<text class="lnk" x="300" y="260">open the page &#8594;</text>
+
+<rect x="42" y="276" width="4" height="82" fill="#15803d"/>
+<rect x="46" y="276" width="612" height="82" fill="#ffffff" stroke="#e5e7eb"/>
+<text class="kind" x="64" y="296">2 &#183; LEGAL/PUBLIC NOTICE &#183; CAUTION NOTICE</text>
+<text class="loc" x="64" y="316">Village Beta, Taluka B, Example district</text>
+<text class="k" x="64" y="336">Parcel</text><text class="v" x="176" y="336">Gat 318/2 &#8211; 0-32-10 He.Are</text>
+<text class="k" x="400" y="336">Objection period</text><text class="v" x="506" y="336">7 days</text>
+<line x1="64" y1="344" x2="640" y2="344" stroke="#f3f4f6"/>
+<text class="src" x="64" y="354">Paper One &#183; District &#183; 2026-01-31 &#183; page 4</text>
+<text class="lnk" x="300" y="354">open the page &#8594;</text>
+
+<rect x="42" y="370" width="4" height="116" fill="#d97706"/>
+<rect x="46" y="370" width="612" height="116" fill="#ffffff" stroke="#e5e7eb"/>
+<text class="kind" x="64" y="390">3 &#183; LEGAL/PUBLIC NOTICE &#183; TITLE VERIFICATION</text>
+<text class="loc" x="64" y="410">Village Gamma, Taluka A, Example district</text>
+<rect x="64" y="420" width="576" height="24" fill="#fef3c7" stroke="#fde68a"/>
+<text class="warn" x="76" y="436">&#9888;  two readings differ on: owner names</text>
+<text class="k" x="64" y="462">Parcel</text><text class="v" x="176" y="462">Survey 61 / Hissa 7 &#8211; 0-17-14 He.Are</text>
+<text class="k" x="400" y="462">Objection period</text><text class="v" x="506" y="462">15 days</text>
+<line x1="64" y1="472" x2="640" y2="472" stroke="#f3f4f6"/>
+<text class="src" x="64" y="482">Paper Two &#183; City &#183; 2026-01-31 &#183; page 2</text>
+<text class="lnk" x="300" y="482">open the page &#8594;</text>
+
+<text class="sec" x="42" y="514">What was read</text>
+<text class="v" x="42" y="534"><tspan fill="#15803d">&#10003;</tspan>  Paper One  <tspan fill="#6b7280">District</tspan></text>
+<text class="k" x="260" y="534">8 pages &#183; 21 read &#183; 18 relevant</text>
+<text class="warn" x="470" y="534">&#9888; 2 numbers to check</text>
+<text class="v" x="42" y="552"><tspan fill="#15803d">&#10003;</tspan>  Paper Two  <tspan fill="#6b7280">City</tspan></text>
+<text class="k" x="260" y="552">6 pages &#183; 9 read &#183; 8 relevant</text>
+
+<line x1="42" y1="566" x2="658" y2="566" stroke="#e5e7eb"/>
+<text class="ft" x="42" y="578">Every notice above was read twice and compared, and its numbers checked against the newspaper's own text.</text>
+</svg>

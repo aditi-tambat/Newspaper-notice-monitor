@@ -1,0 +1,17 @@
+=You are reading ONE page of a newspaper PDF: page {{ $json.page }} of {{ $json.pageCount }}, from {{ $json.newspaper }}, {{ $json.edition }} edition, dated {{ $json.editionDate }}. The attached PDF contains ONLY this one page. The text may be Marathi, Hindi or English.
+
+TASK: Make a LIST of every notice on the page that is about land or property: public notice (जाहीर नोटीस / जाहीर सूचना), title or objection notice, notice of intended purchase or sale, auction (लिलाव), tender (निविदा) for land, property or construction, possession notice. Also list any news story about a land-related development project (township, road, port, MIDC, CIDCO, power project, redevelopment) with kind "development", but ONLY if that project is located in the state of Maharashtra.
+
+DO NOT list: advertisements, jewellery or shop ads, newspaper mastheads, readers' notices from the newspaper itself, wage or labour notices, festival or event stories, general news.
+
+RULES:
+1. Look at the WHOLE of page {{ $json.page }}, top to bottom and in every column, and do not skip any notice. Many notices look almost the same (the same advocate often publishes several), so list each real notice separately, but NEVER list a notice that is not printed on the page and NEVER repeat a notice. Do not invent notices to complete a pattern. Stop when the page has no more notices. If the page has no land or property notice at all, return exactly [].
+2. Do NOT write the full notice. Only the short fields below.
+3. Copy words and numbers exactly as printed, in the same script. Never guess. If something is not printed, use "".
+4. "phone" is the phone or mobile number printed in the notice, digits only. If there are two, write both separated by " / ". {{ $json.hasText ? 'The text of this page contains ONLY these phone numbers: ' + ($json.pdfPhones.join(', ') || 'none') + '. A notice phone must be one of them.' : 'This page has no readable text layer, so read phone numbers carefully from the page itself.' }} If a notice shows no phone number, use "". Never reuse one notice's phone for another notice.
+5. "first_words" is the first 8 words of the notice text after its heading.
+6. The Maharashtra test applies ONLY to news stories with kind "development". Every notice, tender, auction or public announcement is listed as kind "notice" whatever its subject, including ones about infrastructure, roads or construction projects — never drop one of these. For a development news story: list it if the project is in Maharashtra, and do not list it if the project is clearly in another state or country. If the location is unclear or not stated, LIST IT.
+
+Return ONLY a JSON array, no other text:
+[{"kind": "notice", "heading": "", "village": "", "taluka": "", "advocate": "", "phone": "", "first_words": ""}]
+"kind" is "notice" or "development".

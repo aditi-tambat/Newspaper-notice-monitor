@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" viewBox="0 0 760 420" role="img">
+<title>The workflow running</title>
+<desc>Eight steps run in sequence: a Drive trigger picks up a new newspaper, the PDF is split into single pages, the AI lists the notices on each page, notices are grouped into fives, each group is read twice by the AI, the two readings are verified in code, rows are written to Google Sheets, and a daily digest is emailed.</desc>
+<defs>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+  <circle cx="1.5" cy="1.5" r="1" fill="#333"/>
+</pattern>
+<marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+  <path d="M0 1 L8 5 L0 9" fill="none" stroke="#6b6b6b" stroke-width="1.6"/>
+</marker>
+<style>
+.lbl{font:500 12px -apple-system,Segoe UI,Helvetica,Arial,sans-serif;fill:#d0d0d0}
+.sub{font:10px -apple-system,Segoe UI,Helvetica,Arial,sans-serif;fill:#8a8a8a}
+.nb{fill:#2d2d2d;stroke:#4b4b4b;stroke-width:1;animation:lit 8s linear infinite}
+.gl{fill:none;stroke:#20c45f;stroke-width:2;opacity:0;animation:halo 8s linear infinite}
+.c{fill:none;stroke:#5a5a5a;stroke-width:1.6;stroke-dasharray:5 13;
+   animation:drift 1.1s linear infinite, hot 8s linear infinite}
+@keyframes drift{to{stroke-dashoffset:-18}}
+@keyframes lit{0%{stroke:#20c45f;stroke-width:1.8}9%{stroke:#20c45f;stroke-width:1.8}
+  16%{stroke:#4b4b4b;stroke-width:1}100%{stroke:#4b4b4b;stroke-width:1}}
+@keyframes halo{0%{opacity:.5}9%{opacity:.5}18%{opacity:0}100%{opacity:0}}
+@keyframes hot{0%{stroke:#20c45f}8%{stroke:#20c45f}16%{stroke:#5a5a5a}100%{stroke:#5a5a5a}}
+@media(prefers-reduced-motion:reduce){.nb,.gl,.c{animation:none}.gl{opacity:0}}
+</style>
+</defs>
+
+<rect width="760" height="420" rx="10" fill="#1e1e1e"/>
+<rect width="760" height="420" rx="10" fill="url(#dots)"/>
+
+<path class="c" d="M156 108 H226" marker-end="url(#ah)" style="animation-delay:0s,0.6s"/>
+<path class="c" d="M328 108 H398" marker-end="url(#ah)" style="animation-delay:0s,1.6s"/>
+<path class="c" d="M500 108 H570" marker-end="url(#ah)" style="animation-delay:0s,2.6s"/>
+<path class="c" d="M672 108 H700 Q716 108 716 124 V188 Q716 204 700 204 H124 Q108 204 108 220 V272" marker-end="url(#ah)" style="animation-delay:0s,3.6s"/>
+<path class="c" d="M156 318 H226" marker-end="url(#ah)" style="animation-delay:0s,4.6s"/>
+<path class="c" d="M328 318 H398" marker-end="url(#ah)" style="animation-delay:0s,5.6s"/>
+<path class="c" d="M500 318 H570" marker-end="url(#ah)" style="animation-delay:0s,6.6s"/>
+
+<rect class="gl" x="54" y="64" width="108" height="88" rx="14" style="animation-delay:0s"/>
+<rect class="nb" x="60" y="70" width="96" height="76" rx="10" style="animation-delay:0s"/>
+<rect x="94" y="94" width="28" height="28" rx="7" fill="#ea8c1f"/>
+<path d="M110 100 L104 110 H109 L107 118 L114 107 H109 Z" fill="#1e1e1e"/>
+<text class="lbl" x="108" y="166" text-anchor="middle">Watch Drive</text>
+<text class="sub" x="108" y="182" text-anchor="middle">new file arrives</text>
+
+<rect class="gl" x="226" y="64" width="108" height="88" rx="14" style="animation-delay:1s"/>
+<rect class="nb" x="232" y="70" width="96" height="76" rx="10" style="animation-delay:1s"/>
+<rect x="266" y="94" width="28" height="28" rx="7" fill="#c3453f"/>
+<rect x="273" y="100" width="7" height="16" rx="2" fill="#1e1e1e"/>
+<rect x="283" y="100" width="7" height="16" rx="2" fill="#1e1e1e"/>
+<text class="lbl" x="280" y="166" text-anchor="middle">Split pages</text>
+<text class="sub" x="280" y="182" text-anchor="middle">one PDF each</text>
+
+<rect class="gl" x="398" y="64" width="108" height="88" rx="14" style="animation-delay:2s"/>
+<rect class="nb" x="404" y="70" width="96" height="76" rx="10" style="animation-delay:2s"/>
+<rect x="438" y="94" width="28" height="28" rx="7" fill="#7f77dd"/>
+<path d="M452 99 L455 106 L462 108 L455 110 L452 117 L449 110 L442 108 L449 106 Z" fill="#1e1e1e"/>
+<text class="lbl" x="452" y="166" text-anchor="middle">Find notices</text>
+<text class="sub" x="452" y="182" text-anchor="middle">AI, one per page</text>
+
+<rect class="gl" x="570" y="64" width="108" height="88" rx="14" style="animation-delay:3s"/>
+<rect class="nb" x="576" y="70" width="96" height="76" rx="10" style="animation-delay:3s"/>
+<rect x="610" y="94" width="28" height="28" rx="7" fill="#6b6b6b"/>
+<rect x="616" y="100" width="7" height="7" rx="1.5" fill="#1e1e1e"/>
+<rect x="626" y="100" width="7" height="7" rx="1.5" fill="#1e1e1e"/>
+<rect x="616" y="110" width="7" height="7" rx="1.5" fill="#1e1e1e"/>
+<rect x="626" y="110" width="7" height="7" rx="1.5" fill="#1e1e1e"/>
+<text class="lbl" x="624" y="166" text-anchor="middle">Group by five</text>
+<text class="sub" x="624" y="182" text-anchor="middle">bounded response</text>
+
+<rect class="gl" x="54" y="274" width="108" height="88" rx="14" style="animation-delay:4s"/>
+<rect class="nb" x="60" y="280" width="96" height="76" rx="10" style="animation-delay:4s"/>
+<rect x="94" y="304" width="28" height="28" rx="7" fill="#7f77dd"/>
+<path d="M104 309 L107 315 L113 317 L107 319 L104 325 L101 319 L95 317 L101 315 Z" fill="#1e1e1e"/>
+<circle cx="117" cy="312" r="3.5" fill="#1e1e1e"/>
+<text class="lbl" x="108" y="376" text-anchor="middle">Read twice</text>
+<text class="sub" x="108" y="392" text-anchor="middle">AI, two passes</text>
+
+<rect class="gl" x="226" y="274" width="108" height="88" rx="14" style="animation-delay:5s"/>
+<rect class="nb" x="232" y="280" width="96" height="76" rx="10" style="animation-delay:5s"/>
+<rect x="266" y="304" width="28" height="28" rx="7" fill="#1d9e75"/>
+<path d="M273 318 L278 323 L288 311" fill="none" stroke="#1e1e1e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text class="lbl" x="280" y="376" text-anchor="middle">Verify</text>
+<text class="sub" x="280" y="392" text-anchor="middle">code, no AI call</text>
+
+<rect class="gl" x="398" y="274" width="108" height="88" rx="14" style="animation-delay:6s"/>
+<rect class="nb" x="404" y="280" width="96" height="76" rx="10" style="animation-delay:6s"/>
+<rect x="438" y="304" width="28" height="28" rx="7" fill="#2f8f4e"/>
+<rect x="444" y="310" width="16" height="16" rx="2" fill="#1e1e1e"/>
+<rect x="446" y="315" width="12" height="1.6" fill="#2f8f4e"/>
+<rect x="446" y="319" width="12" height="1.6" fill="#2f8f4e"/>
+<rect x="451" y="312" width="1.6" height="12" fill="#2f8f4e"/>
+<text class="lbl" x="452" y="376" text-anchor="middle">Save to Sheets</text>
+<text class="sub" x="452" y="392" text-anchor="middle">rows written</text>
+
+<rect class="gl" x="570" y="274" width="108" height="88" rx="14" style="animation-delay:7s"/>
+<rect class="nb" x="576" y="280" width="96" height="76" rx="10" style="animation-delay:7s"/>
+<rect x="610" y="304" width="28" height="28" rx="7" fill="#d0493b"/>
+<path d="M616 311 H632 V325 H616 Z" fill="#1e1e1e"/>
+<path d="M616 311 L624 319 L632 311" fill="none" stroke="#d0493b" stroke-width="1.8"/>
+<text class="lbl" x="624" y="376" text-anchor="middle">Daily digest</text>
+<text class="sub" x="624" y="392" text-anchor="middle">emailed out</text>
+</svg>

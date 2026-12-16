@@ -1,0 +1,2132 @@
+{
+  "name": "Newspaper Land-Notice Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 15,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "authentication": "serviceAccount",
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "YOUR_INBOX_FOLDER_ID",
+          "mode": "id",
+          "cachedResultName": "Inbox"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -384,
+        160
+      ],
+      "id": "77570c95-cfdc-4365-9573-c45329688d52",
+      "name": "Watch Drive Inbox",
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_ME",
+          "name": "your googleApi credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns \"2026-01-31_PaperName_Edition.pdf\" into date, newspaper and edition\n// Edition is optional: \"2026-01-31_PaperName.pdf\" also works (edition = \"Main\")\n\n// Friendly names for codes that need them\nconst FULL_NAMES = { Dharmveer: 'Dainik Dharmveer' };\n\n// \"CityEastEdition\" -> \"City East Edition\"\nconst addSpaces = s => s.replace(/([a-z])([A-Z])/g, '$1 $2');\n\nreturn $input.all().map(item => {\n  const f = item.json;\n  const name = f.name || '';\n  const m = name.match(/^(\\d{4}-\\d{2}-\\d{2})_([A-Za-z0-9]+)(?:_([A-Za-z0-9]+))?\\.(pdf|jpg|jpeg|png)$/i);\n\n  // Stop with a clear message if date or newspaper is missing\n  if (!m) {\n    throw new Error('File name must be DATE_NEWSPAPER.pdf or DATE_NEWSPAPER_EDITION.pdf : ' + name);\n  }\n\n  return {\n    json: {\n      fileId: f.id,\n      fileName: name,\n      fileType: m[4].toLowerCase(),\n      editionDate: m[1],\n      newspaper: FULL_NAMES[m[2]] || addSpaces(m[2]),\n      edition: m[3] ? addSpaces(m[3]) : 'Main',\n      sourceUrl: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -128,
+        160
+      ],
+      "id": "a7afb16b-ebfe-4ce6-82e4-e09edc9526ce",
+      "name": "Read File Name"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.fileId }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        112,
+        160
+      ],
+      "id": "5cc06327-7c20-4755-be6d-ba826dcb70ac",
+      "name": "Download file",
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_ME",
+          "name": "your googleApi credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {
+          "joinPages": false
+        }
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        624,
+        144
+      ],
+      "id": "1396d106-2bc8-47fa-bc1f-6b87c69a84d7",
+      "name": "Extract PDF Text"
+    },
+    {
+      "parameters": {
+        "jsCode": "// BUILD SHEET ROWS: one row per checked notice. REJECTED notices and empty-file stubs are not saved.\nconst toAscii = s => String(s ?? '').replace(/[०-९]/g, d => '०१२३४५६७८९'.indexOf(d));\nconst clean = v => (v === undefined || v === null || String(v).trim() === '' || String(v).trim().toLowerCase() === 'null') ? '' : String(v).trim();\nconst now = $now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd HH:mm');\nconst PLACEHOLDER = /^(mr\\.?\\s+)?(my|our|the|his|her|their)\\s+(client|clients|purchaser|purchasers|buyer|buyers|owner|owners)$|^(माझे|आमचे|माझ्या|आमच्या)\\s+(अशील|अशिल|पक्षकार)/i;\nconst personName = v => PLACEHOLDER.test(clean(v)) ? '' : clean(v);\n\nconst keep = $input.all().filter(it => it.json.status === 'OK' || it.json.status === 'REVIEW');\n\nreturn keep.map(item => {\n  const n = item.json;\n  const d = n.extract || {};\n  const parcels = Array.isArray(d.parcels) ? d.parcels : [];\n  const newsCode = String(n.newspaper || '').replace(/\\s+/g, '');\n  const edCode = String(n.edition || '').replace(/\\s+/g, '');\n  const id = `${n.editionDate}_${newsCode}_${edCode}_P${n.page}_N${n.noticeOnPage}`;\n  const headline = clean(d.headline) || clean(n.headline) || clean(n.listHeading);\n  const verify = n.status === 'REVIEW';\n  return {\n    json: {\n      Notice_ID: id,\n      Duplicate_Key: id,\n      Processed_On: now,\n      Edition_Date: n.editionDate,\n      Newspaper: n.newspaper,\n      Edition: n.edition,\n      Page: n.page,\n      Category: n.listKind === 'development' ? 'Development' : 'Legal/Public Notice',\n      Sub_Category: clean(d.notice_type),\n      Notice_Type: clean(d.notice_type),\n      Headline: headline,\n      Notice_Text: clean(n.listFirstWords),\n      Summary: clean(d.summary),\n      District: clean(d.district),\n      Taluka: n.taluka,\n      Village: n.village,\n      Location: clean(d.location),\n      Owner_Seller: n.owner,\n      Buyer_Client: n.buyer,\n      Company_Developer: personName(d.company_developer),\n      Govt_Authority: clean(d.govt_authority),\n      Project: [clean(d.project_name), clean(d.project_type)].filter(Boolean).join(' – '),\n      Advocate: n.advocate,\n      Contact_Phone: n.phone,\n      Contact_Email: clean(d.contact_email),\n      Address: clean(d.address),\n      Amount: toAscii(clean(d.amount)),\n      Important_Date: n.noticeDate,\n      Objection_Days: n.objectionDays,\n      Parcel_Count: parcels.length,\n      Needs_Verification: verify ? 'Yes – ' + n.reasons : 'No',\n      AI_Confidence: n.confidence,\n      Source_URL: n.sourceUrl,\n      _parcels: parcels\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2928,
+        16
+      ],
+      "id": "53fb5c3a-02af-4136-a089-ecdb0a098041",
+      "name": "Build Sheet Rows"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id",
+          "cachedResultName": "Land_Notices"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Notices",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Notice_ID"
+          ],
+          "schema": [
+            {
+              "id": "Notice_ID",
+              "displayName": "Notice_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Duplicate_Key",
+              "displayName": "Duplicate_Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Processed_On",
+              "displayName": "Processed_On",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Edition_Date",
+              "displayName": "Edition_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Newspaper",
+              "displayName": "Newspaper",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Edition",
+              "displayName": "Edition",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Page",
+              "displayName": "Page",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Sub_Category",
+              "displayName": "Sub_Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Notice_Type",
+              "displayName": "Notice_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Headline",
+              "displayName": "Headline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "District",
+              "displayName": "District",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Taluka",
+              "displayName": "Taluka",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Village",
+              "displayName": "Village",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Location",
+              "displayName": "Location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Owner_Seller",
+              "displayName": "Owner_Seller",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Buyer_Client",
+              "displayName": "Buyer_Client",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Company_Developer",
+              "displayName": "Company_Developer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Govt_Authority",
+              "displayName": "Govt_Authority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Project",
+              "displayName": "Project",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Advocate",
+              "displayName": "Advocate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Contact_Phone",
+              "displayName": "Contact_Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Contact_Email",
+              "displayName": "Contact_Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Address",
+              "displayName": "Address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Amount",
+              "displayName": "Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Important_Date",
+              "displayName": "Important_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Objection_Days",
+              "displayName": "Objection_Days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Parcel_Count",
+              "displayName": "Parcel_Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Needs_Verification",
+              "displayName": "Needs_Verification",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "AI_Confidence",
+              "displayName": "AI_Confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Source_URL",
+              "displayName": "Source_URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Emailed",
+              "displayName": "Emailed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3200,
+        -96
+      ],
+      "id": "11b132a0-3bcf-41a9-a618-f68e3838d97b",
+      "name": "Save Notices",
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_ME",
+          "name": "your googleApi credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One row per land parcel, linked to its notice\nconst toAscii = s => String(s).replace(/[०-९]/g, d => '०१२३४५६७८९'.indexOf(d));\nconst clean = v => (v === undefined || v === null || String(v).trim().toLowerCase() === 'null') ? '' : String(v).trim();\nconst out = [];\n\n$input.all().forEach(item => {\n  const n = item.json;\n  (n._parcels || []).forEach(p => {\n    const row = {\n      Notice_ID: n.Notice_ID,\n      Edition_Date: n.Edition_Date,\n      Newspaper: n.Newspaper,\n      Page: n.Page,\n      Village: n.Village,\n      Taluka: n.Taluka,\n      District: n.District,\n      Survey_No: toAscii(clean(p.survey_no)),\n      Hissa_No: toAscii(clean(p.hissa_no)),\n      Gat_No: toAscii(clean(p.gat_no)),\n      Plot_No: toAscii(clean(p.plot_no)),\n      CTS_No: toAscii(clean(p.cts_no)),\n      Area: toAscii(clean(p.area)),\n      Area_Unit: clean(p.area_unit),\n      Source_URL: n.Source_URL\n    };\n    // Unique key so the same parcel is never saved twice\n    row.Parcel_Key = [n.Duplicate_Key, row.Survey_No, row.Hissa_No, row.Gat_No, row.Plot_No, row.CTS_No].join('|');\n    out.push({ json: row });\n  });\n});\n\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3216,
+        112
+      ],
+      "id": "41487e2a-a530-497f-91ce-5acb4c82de7d",
+      "name": "Split Parcels"
+    },
+    {
+      "parameters": {
+        "jsCode": "// BUILD LOG ROW: one row per newspaper file, with the new quality counts\nconst now = $now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd HH:mm');\nconst pages = $('Collect Page Facts').all();\nconst lists = $('List Notices').all();\nconst byFile = {};\n\npages.forEach((p, i) => {\n  const P = p.json;\n  const f = byFile[P.fileId] = byFile[P.fileId] || { P, pages: 0, unverifiedPages: new Set(), listProblems: [], notices: 0, ok: 0, review: 0, reject: 0 };\n  f.pages += 1;\n  const j = lists[i] ? lists[i].json : {};\n  let raw = '';\n  if (typeof j.content === 'string') raw = j.content;\n  else if (j.content && Array.isArray(j.content.parts)) raw = j.content.parts.map(x => x.text || '').join('');\n  else if (typeof j.text === 'string') raw = j.text;\n  raw = raw.replace(/```json|```/gi, '').trim();\n  if (!raw) f.listProblems.push('page ' + P.page + ': no AI answer');\n  else if (!/\\]\\s*$/.test(raw)) f.listProblems.push('page ' + P.page + ': list was cut off');\n});\n\n$input.all().forEach(it => {\n  const n = it.json;\n  const f = byFile[n.fileId];\n  if (!f || n.status === 'EMPTY') return;\n  f.notices += 1;\n  if (pages[n.factIndex] && !pages[n.factIndex].json.hasText) f.unverifiedPages.add(n.factIndex);\n  if (n.status === 'OK') f.ok += 1;\n  else if (n.status === 'REVIEW') f.review += 1;\n  else f.reject += 1;\n});\n\nreturn Object.values(byFile).map(f => {\n  const errs = [];\n  if (f.reject) errs.push(f.reject + ' notice(s) rejected by the quality check and not saved');\n  if (f.listProblems.length) errs.push(f.listProblems.join(', '));\n  if (f.unverifiedPages.size) errs.push('notices on ' + f.unverifiedPages.size + ' page(s) with no readable text: numbers could not be checked');\n  return { json: {\n    Run_Time: now,\n    Source_Type: f.P.fileType === 'pdf' ? 'PDF' : 'Image',\n    Newspaper: f.P.newspaper, Edition: f.P.edition, Edition_Date: f.P.editionDate, File_Name: f.P.fileName,\n    Pages: f.pages,\n    OCR_Status: f.unverifiedPages.size === 0 ? 'VERIFIED_AGAINST_PDF' : f.unverifiedPages.size >= f.pages ? 'NOT_VERIFIED' : 'PARTLY_VERIFIED',\n    Numbers_To_Check: f.review,\n    Unclear_Count: 0,\n    Notices_Found: f.notices,\n    Relevant_Found: f.ok + f.review,\n    Errors: errs.join('; '),\n    _fileId: f.P.fileId\n  } };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        544
+      ],
+      "id": "2a0f05c0-b6a9-4364-8dc3-779b243094f6",
+      "name": "Build Log Row"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id",
+          "cachedResultName": "Land_Notices"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Processing_Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Run_Time",
+              "displayName": "Run_Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Source_Type",
+              "displayName": "Source_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Newspaper",
+              "displayName": "Newspaper",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Edition",
+              "displayName": "Edition",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Edition_Date",
+              "displayName": "Edition_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "File_Name",
+              "displayName": "File_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Pages",
+              "displayName": "Pages",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "OCR_Status",
+              "displayName": "OCR_Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Numbers_To_Check",
+              "displayName": "Numbers_To_Check",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Unclear_Count",
+              "displayName": "Unclear_Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Notices_Found",
+              "displayName": "Notices_Found",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Relevant_Found",
+              "displayName": "Relevant_Found",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Errors",
+              "displayName": "Errors",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3200,
+        352
+      ],
+      "id": "aa8758cc-f79c-476f-97e0-653e756ecc40",
+      "name": "Save Log",
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_ME",
+          "name": "your googleApi credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "move",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json._fileId }}",
+          "mode": "id"
+        },
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "YOUR_PROCESSED_FOLDER_ID",
+          "mode": "id",
+          "cachedResultName": "Processed"
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        3200,
+        624
+      ],
+      "id": "e12aff77-fbd9-41ea-bee0-1ee87e3b62f0",
+      "name": "Move to Processed",
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_ME",
+          "name": "your googleApi credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id",
+          "cachedResultName": "Land_Notices"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Parcels",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Parcel_Key"
+          ],
+          "schema": [
+            {
+              "id": "Notice_ID",
+              "displayName": "Notice_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Edition_Date",
+              "displayName": "Edition_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Newspaper",
+              "displayName": "Newspaper",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Page",
+              "displayName": "Page",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Village",
+              "displayName": "Village",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Taluka",
+              "displayName": "Taluka",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "District",
+              "displayName": "District",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Survey_No",
+              "displayName": "Survey_No",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Hissa_No",
+              "displayName": "Hissa_No",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Gat_No",
+              "displayName": "Gat_No",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Plot_No",
+              "displayName": "Plot_No",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "CTS_No",
+              "displayName": "CTS_No",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Area",
+              "displayName": "Area",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Area_Unit",
+              "displayName": "Area_Unit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Source_URL",
+              "displayName": "Source_URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Parcel_Key",
+              "displayName": "Parcel_Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3472,
+        128
+      ],
+      "id": "2d2dbc0f-7dae-42ba-b860-687ef3c4b6e8",
+      "name": "Save Parcels",
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_ME",
+          "name": "your googleApi credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id",
+          "cachedResultName": "Land_Notices"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Notices",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        256,
+        1216
+      ],
+      "id": "d295430a-214e-4d29-a066-a77a22e0144b",
+      "name": "Read Notices",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_ME",
+          "name": "your googleApi credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id",
+          "cachedResultName": "Land_Notices"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Parcels",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        480,
+        1216
+      ],
+      "id": "d056cf13-847b-4ad4-95c8-70cab40e2689",
+      "name": "Read Parcels",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_ME",
+          "name": "your googleApi credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id",
+          "cachedResultName": "Land_Notices"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Processing_Log",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        688,
+        1216
+      ],
+      "id": "dc90db28-96bd-498d-bd1b-506e7e2bc013",
+      "name": "Read Log",
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_ME",
+          "name": "your googleApi credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// >>> WHO RECEIVES THE DAILY EMAIL: change ONLY the address between the quotes <<<\nconst EMAIL_TO = 'recipient-one@example.com, recipient-two@example.com';\n\n// ---------- helpers ----------\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst now = $now.setZone('Asia/Kolkata');\nconst since = now.minus({ hours: 24 });\n\n// ---------- data ----------\n// Notices not yet emailed\nconst notices = $('Read Notices').all().map(i => i.json)\n  .filter(r => r.Notice_ID && !String(r.Emailed || '').trim())\n  .sort((a, b) => String(a.Newspaper).localeCompare(String(b.Newspaper)) || (a.Page - b.Page));\n\n// Parcels grouped by notice\nconst parcelsByNotice = {};\n$('Read Parcels').all().map(i => i.json).filter(r => r.Notice_ID).forEach(p => {\n  (parcelsByNotice[p.Notice_ID] = parcelsByNotice[p.Notice_ID] || []).push(p);\n});\n\n// Newspapers processed in the last 24 hours\nconst logs = $('Read Log').all().map(i => i.json).filter(r => {\n  if (!r.Run_Time) return false;\n  const t = DateTime.fromFormat(String(r.Run_Time), 'yyyy-MM-dd HH:mm', { zone: 'Asia/Kolkata' });\n  return t.isValid && t >= since;\n});\n\n// ---------- parcel text ----------\nconst parcelText = list => (list || []).map(p => {\n  const parts = [];\n  if (p.Survey_No) parts.push('Survey ' + p.Survey_No + (p.Hissa_No ? ' / Hissa ' + p.Hissa_No : ''));\n  if (p.Gat_No) parts.push('Gat ' + p.Gat_No);\n  if (p.Plot_No) parts.push('Plot ' + p.Plot_No);\n  if (p.CTS_No) parts.push('CTS ' + p.CTS_No);\n  const area = p.Area ? ` (${p.Area}${p.Area_Unit ? ' ' + p.Area_Unit : ''})` : '';\n  return parts.join(', ') + area;\n}).filter(Boolean).join('; ');\n\n// ---------- one notice ----------\nconst row = (label, value) => value\n  ? `<tr><td style=\"padding:3px 16px 3px 0;color:#6b7280;font-size:13px;white-space:nowrap;vertical-align:top\">${label}</td>`\n    + `<td style=\"padding:3px 0;color:#111827;font-size:13px;line-height:1.45\">${esc(value)}</td></tr>`\n  : '';\n\nconst itemsHtml = notices.map((n, k) => {\n  const location = [n.Village, n.Taluka, n.District].filter(Boolean).join(', ') || n.Location || 'Location not stated';\n  const verify = String(n.Needs_Verification || '').startsWith('Yes');\n  const reason = verify ? String(n.Needs_Verification).replace(/^Yes\\s*[-–]\\s*/, '') : '';\n  const edge = verify ? '#d97706' : '#15803d';\n  const kind = [n.Category, n.Sub_Category].filter(Boolean).map(esc).join(' &middot; ');\n  return `\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;margin:0 0 14px\">\n <tr>\n  <td width=\"4\" style=\"width:4px;background:${edge};font-size:0;line-height:0\">&nbsp;</td>\n  <td style=\"border:1px solid #e5e7eb;border-left:0;padding:14px 18px;background:#ffffff\">\n   <div style=\"font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:#6b7280\">${k + 1} &middot; ${kind}</div>\n   <div style=\"font-size:16px;font-weight:bold;color:#111827;margin:5px 0 ${verify ? '9' : '11'}px\">${esc(location)}</div>\n   ${verify ? `<div style=\"background:#fef3c7;border:1px solid #fde68a;color:#92400e;font-size:12px;padding:7px 10px;margin:0 0 11px\">&#9888;&nbsp; ${esc(reason)}</div>` : ''}\n   <table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse\">\n    ${row('Parcel', parcelText(parcelsByNotice[n.Notice_ID]))}\n    ${row('Owner / seller', n.Owner_Seller)}\n    ${row('Buyer / client', n.Buyer_Client)}\n    ${row('Developer', n.Company_Developer)}\n    ${row('Authority', n.Govt_Authority)}\n    ${row('Project', n.Project)}\n    ${row('Objection period', n.Objection_Days ? n.Objection_Days + ' days' : '')}\n    ${row('Date on notice', n.Important_Date)}\n    ${row('Advocate', n.Advocate)}\n    ${row('Contact', [n.Contact_Phone, n.Contact_Email].filter(Boolean).join(', '))}\n    ${row('Summary', n.Summary)}\n   </table>\n   <div style=\"margin-top:11px;padding-top:9px;border-top:1px solid #f3f4f6;font-size:12px;color:#6b7280\">\n    ${esc(n.Newspaper)} &middot; ${esc(n.Edition)} &middot; ${esc(n.Edition_Date)} &middot; page ${esc(n.Page)}${n.Source_URL ? `&nbsp;&nbsp;<a href=\"${esc(n.Source_URL)}\" style=\"color:#1d4ed8;text-decoration:none\">open the page &rarr;</a>` : ''}\n   </div>\n  </td>\n </tr>\n</table>`;\n}).join('');\n\n// ---------- what was read ----------\nlet statusHtml = '';\nif (logs.length === 0) {\n  statusHtml = `<div style=\"background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:13px;padding:11px 14px\">`\n    + `<b>No newspaper files were processed in the last 24 hours.</b><br>Check that today's papers reached the inbox folder.</div>`;\n} else {\n  statusHtml = '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px\">'\n    + logs.map(l => {\n        const warn = [];\n        if (Number(l.Numbers_To_Check) > 0) warn.push(`${l.Numbers_To_Check} number(s) to check`);\n        if (Number(l.Unclear_Count) > 0) warn.push(`${l.Unclear_Count} unclear spot(s)`);\n        if (l.Errors) warn.push(l.Errors);\n        return `<tr>\n          <td style=\"padding:7px 12px 7px 0;color:#111827;white-space:nowrap\"><span style=\"color:#15803d\">&#10003;</span> <b>${esc(l.Newspaper)}</b> <span style=\"color:#6b7280\">${esc(l.Edition)}</span></td>\n          <td style=\"padding:7px 0;color:#6b7280\">${esc(l.Pages)} pages &middot; ${esc(l.Notices_Found)} read &middot; ${esc(l.Relevant_Found)} relevant`\n          + `${warn.length ? ` <span style=\"color:#92400e\">&#9888; ${esc(warn.join('; '))}</span>` : ''}</td></tr>`;\n      }).join('')\n    + '</table>';\n}\n\nconst totalPages = logs.reduce((s, l) => s + (Number(l.Pages) || 0), 0);\nconst flagged = notices.filter(n => String(n.Needs_Verification || '').startsWith('Yes')).length;\nconst anyWarning = logs.length === 0 || flagged > 0;\n\nconst stat = (big, small) => `<td align=\"center\" width=\"33%\" style=\"padding:14px 6px;background:#f9fafb;border:1px solid #e5e7eb\">`\n  + `<div style=\"font-size:23px;font-weight:bold;color:#111827;line-height:1.1\">${big}</div>`\n  + `<div style=\"font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:#6b7280;margin-top:3px\">${small}</div></td>`;\n\n// ---------- the email ----------\nconst html = `\n<div style=\"background:#f3f4f6;padding:24px 12px;font-family:-apple-system,'Segoe UI',Arial,sans-serif\">\n <table role=\"presentation\" align=\"center\" width=\"680\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:680px;border-collapse:collapse\">\n  <tr><td style=\"background:#111827;padding:22px 24px\">\n   <div style=\"color:#ffffff;font-size:19px;font-weight:bold;letter-spacing:.2px\">Daily land-notice digest</div>\n   <div style=\"color:#9ca3af;font-size:13px;margin-top:4px\">Coverage area &middot; ${now.toFormat('d LLLL yyyy')}</div>\n  </td></tr>\n  <tr><td style=\"background:#ffffff;padding:20px 24px 24px\">\n   <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"6\" style=\"border-collapse:separate;margin:0 0 20px\">\n    <tr>${stat(notices.length, 'new items')}${stat(flagged, 'to check')}${stat(totalPages, 'pages read')}</tr>\n   </table>\n   ${notices.length ? itemsHtml : '<div style=\"font-size:14px;color:#6b7280;padding:8px 0 16px\">No new land, legal or development notices today.</div>'}\n   <div style=\"font-size:13px;font-weight:bold;color:#111827;margin:24px 0 10px\">What was read</div>\n   ${statusHtml}\n   <div style=\"margin-top:20px;padding-top:14px;border-top:1px solid #e5e7eb;font-size:12px;color:#9ca3af;line-height:1.6\">\n    Items marked &#9888; were flagged by the automatic checks and should be confirmed against the printed page before you act on them.<br>\n    Every notice above was read twice and compared, and its numbers checked against the newspaper's own text.\n   </div>\n  </td></tr>\n </table>\n</div>`;\n\nconst subject = `${anyWarning ? '⚠ ' : ''}Land notices – ${now.toFormat('d LLL yyyy')} – ${notices.length} new`\n  + (flagged ? `, ${flagged} to check` : '');\n\nreturn [{\n  json: {\n    subject: subject,\n    html: html,\n    newCount: notices.length,\n    toMark: notices.map(n => n.Notice_ID),\n    emailTo: EMAIL_TO\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        1216
+      ],
+      "id": "6019a4df-3424-4b98-a441-17766814d1c6",
+      "name": "Build Summary"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.emailTo }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Land_Notices"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1136,
+        1216
+      ],
+      "id": "c889f3e4-0c19-43cd-9d77-69e6f218107f",
+      "name": "Send Email",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_ME",
+          "name": "your gmailOAuth2 credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mark every notice that was included in today's email\nconst stamp = 'Yes ' + $now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd HH:mm');\nconst keys = $('Build Summary').first().json.toMark || [];\n\nreturn keys.map(k => ({ json: { Notice_ID: k, Emailed: stamp } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        1216
+      ],
+      "id": "41083663-8010-4ab2-9f69-868270216919",
+      "name": "Prepare Emailed Marks"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id",
+          "cachedResultName": "Land_Notices"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Notices",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Notice_ID"
+          ],
+          "schema": [
+            {
+              "id": "Notice_ID",
+              "displayName": "Notice_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Duplicate_Key",
+              "displayName": "Duplicate_Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Processed_On",
+              "displayName": "Processed_On",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Edition_Date",
+              "displayName": "Edition_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Newspaper",
+              "displayName": "Newspaper",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Edition",
+              "displayName": "Edition",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Page",
+              "displayName": "Page",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Sub_Category",
+              "displayName": "Sub_Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Notice_Type",
+              "displayName": "Notice_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Headline",
+              "displayName": "Headline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "District",
+              "displayName": "District",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Taluka",
+              "displayName": "Taluka",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Village",
+              "displayName": "Village",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Location",
+              "displayName": "Location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Owner_Seller",
+              "displayName": "Owner_Seller",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Buyer_Client",
+              "displayName": "Buyer_Client",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Company_Developer",
+              "displayName": "Company_Developer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Govt_Authority",
+              "displayName": "Govt_Authority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Project",
+              "displayName": "Project",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Advocate",
+              "displayName": "Advocate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Contact_Phone",
+              "displayName": "Contact_Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Contact_Email",
+              "displayName": "Contact_Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Address",
+              "displayName": "Address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Amount",
+              "displayName": "Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Important_Date",
+              "displayName": "Important_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Objection_Days",
+              "displayName": "Objection_Days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Parcel_Count",
+              "displayName": "Parcel_Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Needs_Verification",
+              "displayName": "Needs_Verification",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "AI_Confidence",
+              "displayName": "AI_Confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Source_URL",
+              "displayName": "Source_URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Notice_Text",
+              "displayName": "Notice_Text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Emailed",
+              "displayName": "Emailed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "_parcels",
+              "displayName": "_parcels",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1584,
+        1216
+      ],
+      "id": "ff6ec85e-ffd1-4a82-86f6-c93eaaaa8bd9",
+      "name": "Mark as Emailed",
+      "credentials": {
+        "googleApi": {
+          "id": "REPLACE_ME",
+          "name": "your googleApi credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7552b232-1737-42a6-8148-a1777b34ee27",
+              "leftValue": "={{ $('Read File Name').item.json.fileType }}",
+              "rightValue": "pdf",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        352,
+        160
+      ],
+      "id": "d7e190e2-a3c8-4b08-99b1-54449bd7f353",
+      "name": "Is it a PDF?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// A page with no text layer still needs the same item shape. Hand the model a blank\n// text field plus the file, so the rest of the workflow treats it identically. page.\nreturn $input.all().map(item => ({\n  json: { text: '' },\n  binary: item.binary\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        416
+      ],
+      "id": "67456449-4183-474b-b444-bc4660e33b50",
+      "name": "Image Page"
+    },
+    {
+      "parameters": {
+        "jsCode": "// PAGE FACTS: one item per PDF page. Keeps each page's own phone numbers and numbers (the hard facts)\n// BEFORE the AI sees anything. A page with no text layer is marked unverified, since there is nothing to check against.\nconst toAscii = s => String(s ?? '').replace(/[०-९]/g, d => '०१२३४५६७८९'.indexOf(d));\nconst canon = t => toAscii(t).replace(/[./-]+/g, '.').replace(/^\\.+|\\.+$/g, '');\n\nconst out = [];\n$input.all().forEach((item, fi) => {\n  let pages = item.json.text;\n  if (!Array.isArray(pages)) pages = [pages || ''];\n  const meta = $('Read File Name').itemMatching(fi).json;\n  const bin = $('Download file').itemMatching(fi).binary;\n  pages.forEach((t, pi) => {\n    const raw = toAscii(t || '');\n    const phones = [...new Set(raw.match(/(?<!\\d)[6-9]\\d{9}(?!\\d)/g) || [])];\n    const toks = raw.match(/\\d+(?:[./-]\\d+)*/g) || [];\n    const keys = [...new Set(toks.map(canon).filter(k => k.replace(/\\./g, '').length >= 2))];\n    out.push({\n      json: {\n        fileId: meta.fileId, fileName: meta.fileName, fileType: meta.fileType,\n        newspaper: meta.newspaper, edition: meta.edition, editionDate: meta.editionDate, sourceUrl: meta.sourceUrl,\n        page: pi + 1, pageCount: pages.length,\n        pdfPhones: phones, pdfNumberKeys: keys,\n        pdfTokens: toks.map(canon),\n        hasText: keys.length > 20,\n        pageChars: raw.length\n      },\n      binary: bin\n    });\n  });\n});\nreturn out;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        320
+      ],
+      "id": "25a5b1f4-dbef-4ca8-9204-a35da22812ff",
+      "name": "Collect Page Facts"
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.8-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-3.8-flash"
+        },
+        "text": "=You are reading ONE page of a newspaper PDF: page {{ $json.page }} of {{ $json.pageCount }}, from {{ $json.newspaper }}, {{ $json.edition }} edition, dated {{ $json.editionDate }}. The attached PDF contains ONLY this one page. The text may be Marathi, Hindi or English.\n\nTASK: Make a LIST of every notice on the page that is about land or property: public notice (जाहीर नोटीस / जाहीर सूचना), title or objection notice, notice of intended purchase or sale, auction (लिलाव), tender (निविदा) for land, property or construction, possession notice. Also list any news story about a land-related development project (township, road, port, MIDC, CIDCO, power project, redevelopment) with kind \"development\", but ONLY if that project is located in the state of Maharashtra.\n\nDO NOT list: advertisements, jewellery or shop ads, newspaper mastheads, readers' notices from the newspaper itself, wage or labour notices, festival or event stories, general news.\n\nRULES:\n1. Look at the WHOLE of page {{ $json.page }}, top to bottom and in every column, and do not skip any notice. Many notices look almost the same (the same advocate often publishes several), so list each real notice separately, but NEVER list a notice that is not printed on the page and NEVER repeat a notice. Do not invent notices to complete a pattern. Stop when the page has no more notices. If the page has no land or property notice at all, return exactly [].\n2. Do NOT write the full notice. Only the short fields below.\n3. Copy words and numbers exactly as printed, in the same script. Never guess. If something is not printed, use \"\".\n4. \"phone\" is the phone or mobile number printed in the notice, digits only. If there are two, write both separated by \" / \". {{ $json.hasText ? 'The text of this page contains ONLY these phone numbers: ' + ($json.pdfPhones.join(', ') || 'none') + '. A notice phone must be one of them.' : 'This page has no readable text layer, so read phone numbers carefully from the page itself.' }} If a notice shows no phone number, use \"\". Never reuse one notice's phone for another notice.\n5. \"first_words\" is the first 8 words of the notice text after its heading.\n6. The Maharashtra test applies ONLY to news stories with kind \"development\". Every notice, tender, auction or public announcement is listed as kind \"notice\" whatever its subject, including ones about infrastructure, roads or construction projects — never drop one of these. For a development news story: list it if the project is in Maharashtra, and do not list it if the project is clearly in another state or country. If the location is unclear or not stated, LIST IT.\n\nReturn ONLY a JSON array, no other text:\n[{\"kind\": \"notice\", \"heading\": \"\", \"village\": \"\", \"taluka\": \"\", \"advocate\": \"\", \"phone\": \"\", \"first_words\": \"\"}]\n\"kind\" is \"notice\" or \"development\".",
+        "inputType": "binary",
+        "options": {
+          "maxOutputTokens": 32000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1488,
+        64
+      ],
+      "id": "a9170af2-538c-49ea-a140-98cc4a8e2cde",
+      "name": "List Notices",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REPLACE_ME",
+          "name": "your googlePalmApi credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// PARSE LIST (v8.1): ONE ITEM PER GROUP OF NOTICES.\n//\n// v8.0 sent a whole page to the extraction step in one call. That worked on light pages and\n// failed on crowded ones: a 15-notice page overran the answer limit and came back empty.\n// Here a page is split into GROUPS of at most MAX_PER_CALL notices, so the size of one\n// answer no longer depends on how crowded the page is. A light page still costs one group.\nconst MAX_PER_CALL = 5;\n\nconst toAscii = s => String(s ?? '').replace(/[०-९]/g, d => '०१२३४५६७८९'.indexOf(d));\nconst mobiles = s => [...new Set(toAscii(s).replace(/[\\s-]/g, ' ').match(/(?<!\\d)[6-9]\\d{9}(?!\\d)/g) || [])];\nconst pages = $('Attach Page PDF').all();\n\n// split n notices into near-equal groups, none bigger than MAX_PER_CALL.\n// 12 -> 4,4,4   15 -> 5,5,5   6 -> 3,3   1 -> 1   (never a lone leftover of 1)\nconst groupSizes = n => {\n  const count = Math.max(1, Math.ceil(n / MAX_PER_CALL));\n  const base = Math.floor(n / count);\n  const extra = n % count;\n  return Array.from({ length: count }, (_, g) => base + (g < extra ? 1 : 0));\n};\n\nconst out = [];\nconst foundInFile = {};\n\n$input.all().forEach((item, i) => {\n  const P = pages[i].json;\n  const j = item.json;\n  let raw = '';\n  if (typeof j.content === 'string') raw = j.content;\n  else if (j.content && Array.isArray(j.content.parts)) raw = j.content.parts.map(p => p.text || '').join('');\n  else if (typeof j.text === 'string') raw = j.text;\n  raw = raw.replace(/```json|```/gi, '').trim();\n\n  const entries = [];\n  (raw.match(/\\{[^{}]*\\}/g) || []).forEach(s => { try { const o = JSON.parse(s); if (o && typeof o === 'object') entries.push(o); } catch (e) {} });\n\n  const phoneSet = new Set(P.pdfPhones || []);\n  const seen = new Map();\n  const notices = entries.map((x, k) => {\n    const all10 = mobiles(x.phone);\n    const good = P.hasText ? all10.filter(p => phoneSet.has(p)) : all10;   // no text layer: nothing to check against\n    const phone = good.join(' / ');\n    const key = [String(x.village).replace(/\\s+/g, ''), phone, String(x.first_words).replace(/\\s+/g, '')].join('|');\n    const occurrence = (seen.get(key) || 0) + 1;\n    seen.set(key, occurrence);\n    return {\n      noticeOnPage: k + 1,            // true position on the page — kept for the sheet\n      kind: x.kind || 'notice',\n      heading: x.heading || '',\n      village: x.village || '',\n      taluka: x.taluka || '',\n      advocate: x.advocate || '',\n      phone,\n      firstWords: x.first_words || '',\n      occurrence\n    };\n  });\n\n  foundInFile[P.fileId] = (foundInFile[P.fileId] || 0) + notices.length;\n  if (!notices.length) return;          // a page with no notices costs no extraction call at all\n\n  const sizes = groupSizes(notices.length);\n  let cursor = 0;\n\n  sizes.forEach((size, g) => {\n    const group = notices.slice(cursor, cursor + size);\n    cursor += size;\n\n    // The numbered list the extraction prompt reads. Numbered 1..size WITHIN THIS GROUP —\n    // the AI is asked for exactly this many objects in exactly this order, so local\n    // numbering is what keeps the count rule unambiguous.\n    const brief = group.map((n, k) =>\n      (k + 1) + '. heading: \"' + n.heading + '\" | village: \"' + n.village +\n      '\" | taluka: \"' + n.taluka + '\" | advocate: \"' + n.advocate +\n      '\" | phone: \"' + n.phone + '\" | starts with: \"' + n.firstWords + '\"'\n    ).join('\\n');\n\n    out.push({\n      json: {\n        factIndex: i, fileId: P.fileId, fileName: P.fileName, fileType: P.fileType,\n        newspaper: P.newspaper, edition: P.edition, editionDate: P.editionDate, sourceUrl: P.sourceUrl,\n        page: P.page, pageCount: P.pageCount,\n        noticeCount: group.length,          // what the prompt asks for\n        noticesOnPage: notices.length,      // for the log, so a crowded page is visible\n        groupIndex: g + 1,\n        groupCount: sizes.length,\n        notices: group,\n        noticeBrief: brief,\n        stub: false\n      },\n      binary: pages[i].binary               // every group of a page carries that same page\n    });\n  });\n});\n\n// a file where no page held a notice still gets one stub item, so that it is logged and moved\nconst done = new Set();\npages.forEach((p, i) => {\n  const f = p.json.fileId;\n  if (foundInFile[f] || done.has(f)) return;\n  done.add(f);\n  out.push({\n    json: {\n      factIndex: i, fileId: f, fileName: p.json.fileName, fileType: p.json.fileType,\n      newspaper: p.json.newspaper, edition: p.json.edition, editionDate: p.json.editionDate,\n      sourceUrl: p.json.sourceUrl, page: 1, pageCount: p.json.pageCount,\n      noticeCount: 0, noticesOnPage: 0, groupIndex: 1, groupCount: 1,\n      notices: [], noticeBrief: '', stub: true\n    },\n    binary: p.binary\n  });\n});\n\nreturn out;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1728,
+        64
+      ],
+      "id": "78548cb5-800b-4a3b-ae2d-2437a30b3836",
+      "name": "Parse List"
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.8-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-3.8-flash"
+        },
+        "text": "=You extract structured data from the land and property notices printed on the attached newspaper page (PDF).\n\nThis is page {{ $json.page }} of {{ $json.pageCount }} of {{ $json.newspaper }}, {{ $json.edition }} edition, dated {{ $json.editionDate }}. The attached PDF contains ONLY this one page. The text may be Marathi, Hindi or English.\n\nA list made earlier found {{ $json.noticesOnPage }} notice(s) on this page in total. You are being asked for {{ $json.noticeCount }} of them — these ones, in this order:\n{{ $json.noticeBrief }}\n\nYOUR TASK: find each of those {{ $json.noticeCount }} notices on the page and read it in full.\n\nAny other notice printed on this page is being read separately by another pass. IGNORE every notice that is not in the list above — do not return it, and do not let it change what you read from the ones that are.\n\nCOUNT RULE — this matters more than anything else below.\nReturn EXACTLY {{ $json.noticeCount }} objects, in the SAME ORDER as the list above.\nObject number 1 is list item 1, object number 2 is list item 2, and so on.\nNever merge two notices into one object. Never stop early because the notices look repetitive — they often are, and each one is a different plot and a different person.\nIf you genuinely cannot find list item number N on the page, still return an object in its place with \"found\": false, so that the count never changes.\n\nDATE RULE — read every date digit by digit, never from the shape of the whole number.\n\nThis newspaper's own date is {{ $json.editionDate }}.\n\nIn printed Marathi, ४ (4) and ६ (6) look alike, and १ (1) and २ (2) look alike. The year is where this costs most: २०२६ misread as २०२४, or २०२४ misread as २०१४.\n\nA notice printed in this paper almost always carries a date within a few weeks of {{ $json.editionDate }}. If the year you have read puts the date more than a month away from {{ $json.editionDate }}, go back and re-check that digit before you answer.\n\nGenuine old dates do exist — a court hearing listed from a past year, a past event being referred to. Do NOT change those. Only re-check when the day and month sit close to {{ $json.editionDate }} but the year does not.\nWrite important_date as DD/MM/YYYY — day first, then month, then the four-digit year.\n\nRULES:\n1. Read each notice on its own, matching it by its heading, village, advocate, phone and opening words from the list. Never take a name, number or phone from a neighbouring notice. Several notices on this page look almost the same, so check the advocate and the village before you copy anything.\n2. Use ONLY what is printed in the notice. If something is not printed, use null. NEVER guess or fill in a likely value.\n3. Copy numbers EXACTLY as printed (survey, hissa, gat, plot, CTS numbers, areas, dates, phone numbers). Do not convert units. Do not round.\n4. Copy names of people, villages and places exactly as printed, in the same script. Read each letter of every name carefully, because names are easy to misread.\n5. If a notice lists several land parcels, put EACH one as a separate item in that notice's \"parcels\". A table row is ONE parcel. \"भूमापन क्रमांक / सर्व्हे नंबर / गट नंबर\" is the survey or gat number. \"खाते क्रमांक\" (khata / account number) is NOT a survey number: never put it in survey_no. If one survey number has several khata rows, repeat that survey number in each parcel and give each its own area. If a column is headed \"हिस्सा नंबर/प्लॉट नंबर\", put its value in hissa_no.\n6. \"owner_seller\", \"buyer_client\", \"advocate_name\" must be real names only. Phrases like \"my client\", \"आमचे अशील\" are NOT names, so use null.\n7. \"objection_days\" is a number only if the notice says objections within N days, otherwise null.\n8. \"important_date\" is the date printed on the notice. Look at BOTH the top (दि. ...) and the bottom (दिनांक / तारीख / ता.) of the notice and use whichever is printed, otherwise null.\n9. Never copy Aadhaar, PAN or bank account numbers.\n\nReturn ONLY this JSON object, no other text:\n{\n  \"notices\": [\n    {\n      \"index\": 1,\n      \"found\": true,\n      \"headline\": null,\n      \"summary\": null,\n      \"notice_type\": null,\n      \"district\": null,\n      \"taluka\": null,\n      \"village\": null,\n      \"owner_seller\": null,\n      \"buyer_client\": null,\n      \"company_developer\": null,\n      \"govt_authority\": null,\n      \"project_name\": null,\n      \"advocate_name\": null,\n      \"contact_phone\": null,\n      \"address\": null,\n      \"important_date\": null,\n      \"objection_days\": null,\n      \"parcels\": [\n        {\"survey_no\": null, \"hissa_no\": null, \"gat_no\": null, \"plot_no\": null, \"cts_no\": null, \"area\": null, \"area_unit\": null}\n      ],\n      \"confidence\": 0.0\n    }\n  ]\n}\nOne object per notice, {{ $json.noticeCount }} in total. \"summary\" is 1 or 2 short sentences in simple English. \"confidence\" is a number between 0 and 1.\n",
+        "inputType": "binary",
+        "options": {
+          "maxOutputTokens": 32000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1936,
+        64
+      ],
+      "id": "0308875d-0177-4698-a558-0a2c2065e549",
+      "name": "Extract One",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REPLACE_ME",
+          "name": "your googlePalmApi credential"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ATTACH FIRST READ: keeps the first reading with the notice details and puts the PDF back,\n// so that the second, independent reading can look at the page again.\nconst lists = $('Parse List').all();\nreturn $input.all().map((it, i) => ({\n  json: Object.assign({}, lists[i].json, { read1: it.json }),\n  binary: lists[i].binary\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2208,
+        64
+      ],
+      "id": "d7f4181e-0812-4911-97f9-52fc9c34d6a4",
+      "name": "Attach First Read"
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.8-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-3.8-flash"
+        },
+        "text": "=You extract structured data from the land and property notices printed on the attached newspaper page (PDF).\n\nThis is page {{ $json.page }} of {{ $json.pageCount }} of {{ $json.newspaper }}, {{ $json.edition }} edition, dated {{ $json.editionDate }}. The attached PDF contains ONLY this one page. The text may be Marathi, Hindi or English.\n\nA list made earlier found {{ $json.noticesOnPage }} notice(s) on this page in total. You are being asked for {{ $json.noticeCount }} of them — these ones, in this order:\n{{ $json.noticeBrief }}\n\nYOUR TASK: find each of those {{ $json.noticeCount }} notices on the page and read it in full.\n\nAny other notice printed on this page is being read separately by another pass. IGNORE every notice that is not in the list above — do not return it, and do not let it change what you read from the ones that are.\n\nCOUNT RULE — this matters more than anything else below.\nReturn EXACTLY {{ $json.noticeCount }} objects, in the SAME ORDER as the list above.\nObject number 1 is list item 1, object number 2 is list item 2, and so on.\nNever merge two notices into one object. Never stop early because the notices look repetitive — they often are, and each one is a different plot and a different person.\nIf you genuinely cannot find list item number N on the page, still return an object in its place with \"found\": false, so that the count never changes.\n\nDATE RULE — read every date digit by digit, never from the shape of the whole number.\n\nThis newspaper's own date is {{ $json.editionDate }}.\n\nIn printed Marathi, ४ (4) and ६ (6) look alike, and १ (1) and २ (2) look alike. The year is where this costs most: २०२६ misread as २०२४, or २०२४ misread as २०१४.\n\nA notice printed in this paper almost always carries a date within a few weeks of {{ $json.editionDate }}. If the year you have read puts the date more than a month away from {{ $json.editionDate }}, go back and re-check that digit before you answer.\n\nGenuine old dates do exist — a court hearing listed from a past year, a past event being referred to. Do NOT change those. Only re-check when the day and month sit close to {{ $json.editionDate }} but the year does not.\nWrite important_date as DD/MM/YYYY — day first, then month, then the four-digit year.\n\nThis is a SECOND, INDEPENDENT reading of this page. You have not been shown any other reading, and you must not try to guess what another reading said. Read the page yourself, from scratch. Be extra careful with every digit and with every letter of every name: read each digit twice before you write it.\n\nRULES:\n1. Read each notice on its own, matching it by its heading, village, advocate, phone and opening words from the list. Never take a name, number or phone from a neighbouring notice. Several notices on this page look almost the same, so check the advocate and the village before you copy anything.\n2. Use ONLY what is printed in the notice. If something is not printed, use null. NEVER guess or fill in a likely value.\n3. Copy numbers EXACTLY as printed (survey, hissa, gat, plot, CTS numbers, areas, dates, phone numbers). Do not convert units. Do not round.\n4. Copy names of people, villages and places exactly as printed, in the same script. Read each letter of every name carefully, because names are easy to misread.\n5. If a notice lists several land parcels, put EACH one as a separate item in that notice's \"parcels\". A table row is ONE parcel. \"भूमापन क्रमांक / सर्व्हे नंबर / गट नंबर\" is the survey or gat number. \"खाते क्रमांक\" (khata / account number) is NOT a survey number: never put it in survey_no. If one survey number has several khata rows, repeat that survey number in each parcel and give each its own area. If a column is headed \"हिस्सा नंबर/प्लॉट नंबर\", put its value in hissa_no.\n6. \"owner_seller\", \"buyer_client\", \"advocate_name\" must be real names only. Phrases like \"my client\", \"आमचे अशील\" are NOT names, so use null.\n7. \"objection_days\" is a number only if the notice says objections within N days, otherwise null.\n8. \"important_date\" is the date printed on the notice. Look at BOTH the top (दि. ...) and the bottom (दिनांक / तारीख / ता.) of the notice and use whichever is printed, otherwise null.\n9. Never copy Aadhaar, PAN or bank account numbers.\n\nReturn ONLY this JSON object, no other text:\n{\n  \"notices\": [\n    {\n      \"index\": 1,\n      \"found\": true,\n      \"headline\": null,\n      \"summary\": null,\n      \"notice_type\": null,\n      \"district\": null,\n      \"taluka\": null,\n      \"village\": null,\n      \"owner_seller\": null,\n      \"buyer_client\": null,\n      \"company_developer\": null,\n      \"govt_authority\": null,\n      \"project_name\": null,\n      \"advocate_name\": null,\n      \"contact_phone\": null,\n      \"address\": null,\n      \"important_date\": null,\n      \"objection_days\": null,\n      \"parcels\": [\n        {\"survey_no\": null, \"hissa_no\": null, \"gat_no\": null, \"plot_no\": null, \"cts_no\": null, \"area\": null, \"area_unit\": null}\n      ],\n      \"confidence\": 0.0\n    }\n  ]\n}\nOne object per notice, {{ $json.noticeCount }} in total. \"summary\" is 1 or 2 short sentences in simple English. \"confidence\" is a number between 0 and 1.\n",
+        "inputType": "binary",
+        "options": {
+          "maxOutputTokens": 32000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        2432,
+        64
+      ],
+      "id": "4ef144de-c5dc-445e-9fe8-1407c57ad39b",
+      "name": "Extract Two",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REPLACE_ME",
+          "name": "your googlePalmApi credential"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// QUALITY CHECK (v8, no AI). Each input item is ONE PAGE whose two independent readings each\n// returned every notice on that page. We compare them notice by notice, flag count mismatches\n// (a missed notice used to be silent), then emit one item per notice as before.\nconst toAscii = s => String(s ?? '').replace(/[०-९]/g, d => '०१२३४५६७८९'.indexOf(d));\nconst canon = t => toAscii(t).replace(/[./-]+/g, '.').replace(/^\\.+|\\.+$/g, '');\nconst mobiles = s => [...new Set((toAscii(s).replace(/[\\s-]/g, ' ').match(/(?<!\\d)[6-9]\\d{9}(?!\\d)/g) || []))];\nconst clean = v => (v === undefined || v === null || String(v).trim() === '' || String(v).trim().toLowerCase() === 'null') ? '' : String(v).trim();\nconst PLACEHOLDER = /^(mr\\.?\\s+)?(my|our|the|his|her|their)\\s+(client|clients|purchaser|purchasers|buyer|buyers|owner|owners)$|^(माझे|आमचे|माझ्या|आमच्या)\\s+(अशील|अशिल|पक्षकार)/i;\nconst person = v => PLACEHOLDER.test(clean(v)) ? '' : clean(v);\nconst normKey = s => String(s || '').toLowerCase().replace(/[^\\p{L}\\p{M}\\p{N}]+/gu, '');\n\nconst lev = (x, y) => { x = [...String(x || '')]; y = [...String(y || '')]; const m = Array.from({ length: x.length + 1 }, (_, i) => [i]); for (let j = 1; j <= y.length; j++) m[0][j] = j;\n  for (let i = 1; i <= x.length; i++) for (let j = 1; j <= y.length; j++) m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)); return m[x.length][y.length]; };\nconst HONOR = new Set(['मौजे', 'श्री', 'श्रीमती', 'सौ', 'कु', 'ॲड', 'अॅड', 'अ‍ॅड', 'ad', 'adv', 'advocate', 'mr', 'mrs', 'ms', 'smt', 'shri', 'वगैरे']);\nconst wordsOf = s => String(s || '').split(/[\\s,;&.()]+/).map(normKey).filter(w => w && !HONOR.has(w));\n// names must match letter for letter (spelling variants such as ि / ी, or ल / ळ, count as a difference)\nconst sameName = (x, y) => { const a1 = wordsOf(x).sort().join(' '), b1 = wordsOf(y).sort().join(' '); if (!a1 || !b1) return true; return a1 === b1; };\nconst names = s => String(s || '').split(/[,;&]|\\sआणि\\s|\\sव\\s/).map(x => x.trim()).filter(Boolean);\nconst dateKey = s => canon((toAscii(s).match(/\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}/) || [''])[0]);\nconst parcelKeys = ps => (Array.isArray(ps) ? ps : []).map(p => canon([clean(p.gat_no) || clean(p.survey_no), clean(p.hissa_no)].filter(Boolean).join('/')) + '#' + canon(clean(p.area))).sort().join(' | ');\n\n// do the two independent readings of the same notice agree on the important fields?\nfunction disagreements(a, b) {\n  const diff = [];\n  if (!sameName(a.village, b.village)) diff.push('village');\n  if (!sameName(a.taluka, b.taluka)) diff.push('taluka');\n  if (!sameName(a.advocate_name, b.advocate_name)) diff.push('advocate');\n  const pa = mobiles(a.contact_phone).sort().join(','), pb = mobiles(b.contact_phone).sort().join(',');\n  if (pa !== pb) diff.push('phone');\n  if (toAscii(clean(a.objection_days)) !== toAscii(clean(b.objection_days))) diff.push('objection days');\n  const da = dateKey(clean(a.important_date)), db = dateKey(clean(b.important_date));\n  if (da && db && da !== db) diff.push('date');\n  if (parcelKeys(a.parcels) !== parcelKeys(b.parcels)) diff.push('survey/area numbers');\n  const na = names(a.owner_seller), nb = names(b.owner_seller);\n  const covered = (xs, ys) => xs.every(x => ys.some(y => sameName(x, y)));\n  if (!(covered(na, nb) && covered(nb, na))) diff.push('owner names');\n  return diff;\n}\n\n// pull the top-level { ... } blocks out of a string, counting braces so that nested\n// parcels survive and a cut-off answer still yields the notices that did arrive\nconst splitObjects = s => {\n  const out = [];\n  let depth = 0, start = -1, inStr = false, esc = false;\n  for (let i = 0; i < s.length; i++) {\n    const c = s[i];\n    if (inStr) { if (esc) esc = false; else if (c === '\\\\') esc = true; else if (c === '\"') inStr = false; continue; }\n    if (c === '\"') { inStr = true; continue; }\n    if (c === '{') { if (depth === 0) start = i; depth++; }\n    else if (c === '}') { depth--; if (depth === 0 && start >= 0) { out.push(s.slice(start, i + 1)); start = -1; } }\n  }\n  return out;\n};\n\n// one page answer -> array of notice objects, or null if nothing could be read\nconst parseNotices = j => {\n  let raw = '';\n  if (typeof j.content === 'string') raw = j.content;\n  else if (j.content && Array.isArray(j.content.parts)) raw = j.content.parts.map(p => p.text || '').join('');\n  else if (typeof j.text === 'string') raw = j.text;\n  raw = String(raw || '').replace(/```json|```/gi, '').trim();\n  if (!raw) return null;\n\n  try {\n    const o = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));\n    if (o && Array.isArray(o.notices)) return o.notices;\n  } catch (e) {}\n  try {\n    const a = JSON.parse(raw.slice(raw.indexOf('['), raw.lastIndexOf(']') + 1));\n    if (Array.isArray(a)) return a;\n  } catch (e) {}\n\n  // salvage: the answer was cut off mid-array\n  const idx = raw.indexOf('\"notices\"');\n  const body = idx >= 0 ? raw.slice(idx) : raw;\n  const parts = splitObjects(body).map(s => { try { return JSON.parse(s); } catch (e) { return null; } }).filter(Boolean);\n  const notices = parts.filter(o => o && (o.found !== undefined || o.parcels !== undefined || o.headline !== undefined));\n  return notices.length ? notices : null;\n};\n\nconst pages = $('Collect Page Facts').all();\nconst lists = $('Parse List').all();\nconst firsts = $('Attach First Read').all();\nconst seen = new Set();\nconst out = [];\nlet listNumber = 0;\n\n$input.all().forEach((item, i) => {\n  const L = lists[i] ? lists[i].json : {};\n  const P = (pages[L.factIndex] || pages[0] || { json: {} }).json;      // the facts of THIS page\n  const pdfPhones = new Set(P.pdfPhones || []);\n  const pdfNums = new Set(P.pdfNumberKeys || []);\n  const pdfHasDigits = !!P.hasText;\n  const base = { factIndex: L.factIndex, fileId: L.fileId, fileName: L.fileName, fileType: L.fileType, sourceUrl: L.sourceUrl,\n    page: L.page, pageCount: L.pageCount, newspaper: L.newspaper, edition: L.edition, editionDate: L.editionDate };\n\n  if (L.stub) {\n    listNumber += 1;\n    out.push({ json: Object.assign({ status: 'EMPTY', reasons: 'no notice found in this file', listNumber, noticeOnPage: 0 }, base) });\n    return;\n  }\n\n  // ---- one reading of ONE notice, checked against this page's printed facts ----\n  const evaluate = (d, N) => {\n    const reasons = [];\n    let status = 'OK';\n    const flag = (s, why) => { reasons.push(why); if (s === 'REJECT') status = 'REJECT'; else if (status !== 'REJECT') status = 'REVIEW'; };\n\n    const parcels = d && Array.isArray(d.parcels) ? d.parcels : [];\n    const phones = d ? mobiles(d.contact_phone) : [];\n    const listPhones = mobiles(N.phone);\n    const phoneOk = phones.filter(p => pdfPhones.has(p));\n    const phoneBad = phones.filter(p => !pdfPhones.has(p));\n\n    // numbers the AI wrote (survey, hissa, gat, plot, CTS, area, date) must exist in the PDF text\n    const tokensOf = txt => (toAscii(txt).match(/\\d+(?:[./-]\\d+)*/g) || []).map(canon).filter(k => k.replace(/\\./g, '').length >= 2);\n    const idText = [], strictText = [];\n    parcels.forEach(p => {\n      ['survey_no', 'hissa_no', 'gat_no', 'plot_no', 'cts_no'].forEach(k => idText.push(clean(p[k])));\n      strictText.push(clean(p.area));\n    });\n    strictText.push(clean(d && d.important_date));\n    const idOk = k => pdfNums.has(k) || (k.includes('.') && k.split('.').every(x => x.length < 2 || pdfNums.has(x)));\n    const idToks = [...new Set(tokensOf(idText.join(' ')))];\n    const strictToks = [...new Set(tokensOf(strictText.join(' ')))];\n    const uniq = [...idToks, ...strictToks];\n    const parcelToks = tokensOf([...idText, ...parcels.map(p => clean(p.area))].join(' '));\n    const missing = [...idToks.filter(k => !idOk(k)), ...strictToks.filter(k => !pdfNums.has(k))];\n\n    if (!d) {\n      flag('REVIEW', 'this notice was missing from one of the two readings');\n    } else if (d.found === false) {\n      flag('REJECT', 'AI could not find this notice on the page');\n    } else {\n      if (pdfHasDigits) {\n        if (phones.length && !phoneOk.length) flag('REJECT', 'phone not in PDF: ' + phoneBad.join(', '));\n        else if (phoneBad.length) flag('REVIEW', 'phone not in PDF: ' + phoneBad.join(', '));\n        if (!phones.length && listPhones.length && !listPhones.some(p => pdfPhones.has(p))) flag('REVIEW', 'list phone not in PDF');\n        if (phones.length && listPhones.length && !phones.some(p => listPhones.includes(p))) flag('REVIEW', 'phone differs between list and extraction');\n        if (missing.length) {\n          const bad = !phoneOk.length && missing.length / uniq.length >= 0.5;\n          flag(bad ? 'REJECT' : 'REVIEW', 'numbers not in PDF: ' + missing.join(', '));\n        }\n        // the notice date alone proves nothing: a real land notice needs survey/gat/plot/area numbers or a verified phone\n        if (!parcelToks.length) {\n          if (N.kind === 'development') {\n            // news stories about projects rarely carry survey numbers: nothing to check here\n          } else if (!phoneOk.length) {\n            flag('REJECT', 'nothing in this notice can be checked against the PDF (no survey/area numbers and no verified phone)');\n          } else flag('REVIEW', 'no survey/area numbers found');\n        }\n      } else {\n        flag('REVIEW', 'this page has no text layer - numbers could not be checked against the document');\n      }\n      if ((Number(d.confidence) || 0) < 0.7) flag('REVIEW', 'low extraction confidence');\n      if (N.village && clean(d.village) && !sameName(N.village, d.village)) flag('REVIEW', 'village read differently: list \"' + N.village + '\" vs notice \"' + clean(d.village) + '\"');\n      if (N.advocate && clean(d.advocate_name) && !sameName(N.advocate, d.advocate_name)) flag('REVIEW', 'advocate read differently: list \"' + N.advocate + '\" vs notice \"' + clean(d.advocate_name) + '\"');\n    }\n\n    // survey, hissa and area that the AI paired must sit close together in the PDF text\n    if (d && d.found !== false && pdfHasDigits && Array.isArray(P.pdfTokens)) {\n      const T = P.pdfTokens;\n      const near = (a, b) => { const A = [], B = []; T.forEach((t, k) => { if (t === a) A.push(k); if (t === b) B.push(k); }); if (!A.length || !B.length) return null; let m = 1e9; A.forEach(x => B.forEach(y => { m = Math.min(m, Math.abs(x - y)); })); return m; };\n      const firstTok = s => (toAscii(s).match(/\\d+(?:[./-]\\d+)*/) || [''])[0] ? canon((toAscii(s).match(/\\d+(?:[./-]\\d+)*/) || [''])[0]) : '';\n      parcels.forEach(p => {\n        const sv = firstTok(clean(p.gat_no) || clean(p.survey_no)), ar = firstTok(clean(p.area)), hi = firstTok(clean(p.hissa_no));\n        if (sv && ar) { const m = near(sv, ar); if (m !== null && m > 12) flag('REVIEW', 'survey ' + sv + ' and area ' + ar + ' are not next to each other in the PDF text - check the digits'); }\n        if (sv && hi && hi !== sv) { const m = near(sv, hi); if (m !== null && m > 4) flag('REVIEW', 'survey ' + sv + ' and hissa ' + hi + ' are not next to each other in the PDF text - check the digits'); }\n      });\n    }\n\n    // DATE YEAR REPAIR - printed Marathi confuses ४/६ and १/२, so the year is the digit that goes\n    // wrong; day and month have been right in every case seen. The AI writes dates either way round\n    // (14/12/2026 or 2026/12/14), so work out the format before judging the year.\n    const dtxt = toAscii(clean(d && d.important_date));\n    const mY = dtxt.match(/(?<!\\d)(\\d{4})[./-](\\d{1,2})[./-](\\d{1,2})(?!\\d)/);                 // 2026/12/14\n    const mD = mY ? null : dtxt.match(/(?<!\\d)(\\d{1,2})[./-](\\d{1,2})[./-](\\d{2,4})(?!\\d)/);   // 14/12/2026\n    if ((mY || mD) && L.editionDate) {\n      const day = Number(mY ? mY[3] : mD[1]);\n      const mon = Number(mY ? mY[2] : mD[2]);\n      let y = Number(mY ? mY[1] : mD[3]); if (y < 100) y += 2000;\n      const ey = Number(String(L.editionDate).slice(0, 4));\n      const dd = String(day).padStart(2, '0') + '/' + String(mon).padStart(2, '0') + '/';\n      if (y === ey) {\n        d.important_date = dd + y;\n      } else {\n        const ed = new Date(String(L.editionDate) + 'T00:00:00Z');\n        let best = null;\n        [ey - 1, ey, ey + 1].forEach(cy => {\n          const t = new Date(Date.UTC(cy, mon - 1, day));\n          if (t.getUTCMonth() !== mon - 1) return;\n          const gap = Math.abs((t - ed) / 86400000);\n          if (!best || gap < best.gap) best = { year: cy, gap: gap };\n        });\n        if (best && best.gap <= 30) {\n          d.important_date = dd + best.year;\n          flag('REVIEW', 'year corrected ' + y + ' -> ' + best.year + ' (day and month kept; paper dated ' + L.editionDate + ')');\n        } else {\n          d.important_date = dd + y;\n          flag('REVIEW', 'notice date year ' + y + ' is not the newspaper year ' + ey);\n        }\n      }\n    }\n    return { d, status, reasons, parcels, phones, phoneOk };\n  };\n\n  // ---- the two independent readings of this whole page ----\n  const A = parseNotices(firsts[i] ? firsts[i].json.read1 || {} : {});\n  const B = parseNotices(item.json);\n  const expected = Number(L.noticeCount) || (L.notices || []).length;\n\n  // RECALL CHECK: the list found N notices in this group, so each reading must return N.\n  // A crowded page is split into groups, so say which group failed — otherwise a report\n  // reading \"3 of 5 on page 7\" is impossible to trace back to the call that went wrong.\n  const where = Number(L.groupCount) > 1\n    ? 'group ' + L.groupIndex + ' of ' + L.groupCount + ' on page ' + L.page\n    : 'page ' + L.page;\n  const pageFlags = [];\n  if (!A) pageFlags.push('first reading of ' + where + ' could not be read');\n  else if (A.length !== expected) pageFlags.push('first reading returned ' + A.length + ' of ' + expected + ' notices in ' + where);\n  if (!B) pageFlags.push('second reading of ' + where + ' could not be read');\n  else if (B.length !== expected) pageFlags.push('second reading returned ' + B.length + ' of ' + expected + ' notices in ' + where);\n\n  (L.notices || []).forEach((N, k) => {\n    listNumber += 1;\n    const a = A && A[k] ? A[k] : null;\n    const b = B && B[k] ? B[k] : null;\n\n    const r1 = evaluate(a, N);\n    const r2 = evaluate(b, N);\n    const rank = { OK: 0, REVIEW: 1, REJECT: 2 };\n    const found = r => !!(r.d && r.d.found === true);\n    let chosen, extra = [];\n    if (found(r1) && found(r2)) {\n      chosen = rank[r2.status] < rank[r1.status] ? r2 : r1;     // keep the reading that passes more checks\n      const diff = disagreements(r1.d, r2.d);\n      if (diff.length) extra.push('two readings differ on: ' + diff.join(', '));\n    } else if (found(r1) || found(r2)) {\n      chosen = found(r1) ? r1 : r2;\n      extra.push('only one of two readings found this notice');\n    } else {\n      chosen = r1.d ? r1 : (r2.d ? r2 : r1);\n    }\n\n    let { d, status, reasons, parcels, phones, phoneOk } = chosen;\n    reasons = reasons.slice();\n    const flag = (s, why) => { reasons.push(why); if (s === 'REJECT') status = 'REJECT'; else if (status !== 'REJECT') status = 'REVIEW'; };\n    extra.forEach(x => flag('REVIEW', x));\n    pageFlags.forEach(x => flag('REVIEW', x));\n\n    // duplicates\n    const first = parcels[0] || {};\n    const dupKey = normKey([clean(first.gat_no) || clean(first.survey_no), clean(first.hissa_no), clean(first.plot_no)].join('|')) + '|' + (phoneOk[0] || normKey(d && d.village)) + '|' + L.fileId;\n    if (status !== 'REJECT' && d && parcels.length) {\n      if (seen.has(dupKey)) flag('REJECT', 'duplicate of an earlier notice');\n      else seen.add(dupKey);\n    }\n\n    const surveyText = parcels.map(p => {\n      const parts = [clean(p.gat_no), clean(p.survey_no), clean(p.hissa_no), clean(p.cts_no)].filter(Boolean);\n      return parts.join('/') + (clean(p.plot_no) ? ' (plot ' + clean(p.plot_no) + ')' : '');\n    }).filter(Boolean);\n\n    out.push({\n      json: Object.assign({}, base, {\n        noticeOnPage: N.noticeOnPage,\n        listNumber,\n        extract: d || {},\n        listFirstWords: N.firstWords,\n        status,\n        confidence: status === 'OK' ? 0.9 : status === 'REVIEW' ? 0.6 : 0,\n        reasons: reasons.join('; '),\n        headline: clean(d && d.headline) || N.heading,\n        village: clean(d && d.village) || '',\n        taluka: clean(d && d.taluka) || '',\n        survey: toAscii(surveyText.join('; ')),\n        surveyList: parcels.map(p => toAscii([clean(p.gat_no) || clean(p.survey_no), clean(p.hissa_no)].filter(Boolean).join('/'))).filter(Boolean),\n        area: toAscii(parcels.map(p => clean(p.area)).filter(Boolean).join('; ')),\n        areaList: parcels.map(p => toAscii(clean(p.area))).filter(Boolean),\n        owner: person(d && d.owner_seller),\n        buyer: person(d && d.buyer_client),\n        advocate: person(d && d.advocate_name),\n        phone: phones.join(' / '),\n        objectionDays: toAscii(clean(d && d.objection_days)),\n        noticeDate: toAscii(clean(d && d.important_date)).replace(/\\s*[.\\-]\\s*/g, '/'),\n        summary: clean(d && d.summary),\n        listHeading: N.heading,\n        listPhone: N.phone,\n        listKind: N.kind\n      })\n    });\n  });\n});\n\nreturn out;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        64
+      ],
+      "id": "0f6d70c3-5233-4c20-9b3d-d651e1ff1bb7",
+      "name": "Quality Check"
+    },
+    {
+      "parameters": {
+        "content": "## Newspaper land-notice monitor\n\nReads regional newspapers from a watched Drive folder, finds legal and land\nnotices, extracts structured fields, verifies them, and writes to Google Sheets.\nA second schedule sends a daily digest.\n\n**Before importing**\n- Reconnect credentials: Google service account, Gmail, Gemini API.\n- Replace YOUR_INBOX_FOLDER_ID, YOUR_PROCESSED_FOLDER_ID, YOUR_GOOGLE_SHEET_ID.\n- Set the recipient list in the Build Summary node.\n\n**Call shape**  per page = 1 listing call + 2 calls per group of 5 notices.\nA page with no notices makes only the listing call.\n\nRequires the community node n8n-nodes-pdf-lib.\n",
+        "height": 520,
+        "width": 480
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -304,
+        -336
+      ],
+      "id": "ce693e80-4ede-40ec-a459-be8b8f46c4c7",
+      "name": "Read me"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 12,
+              "triggerAtMinute": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        32,
+        1216
+      ],
+      "id": "ce1b5ae7-fc5f-4e4b-8914-ce3dfb9550db",
+      "name": "Every Day 12:15 AM"
+    },
+    {
+      "parameters": {
+        "operation": "split"
+      },
+      "type": "n8n-nodes-pdf-lib.pdfLib",
+      "typeVersion": 1,
+      "position": [
+        624,
+        -80
+      ],
+      "id": "3c82b431-d995-41da-aafd-cf58d5a84499",
+      "name": "PDF-LIB"
+    },
+    {
+      "parameters": {
+        "mode": "chooseBranch"
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1024,
+        64
+      ],
+      "id": "4ed8e65f-9e77-438c-bbb1-112f2b932ad3",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Attach only this page's PDF to each page item, instead of the whole newspaper.\n// If the split is missing for any reason, the item passes through unchanged,\n// so the worst case is the old behaviour, never a crash.\n\nlet splitItems = [];\ntry { splitItems = $('PDF-LIB').all(); } catch (e) { splitItems = []; }\n\nconst splitByFile = {};\nsplitItems.forEach(s => {\n  const n = s.json && s.json.originalFileName;\n  if (n) splitByFile[n] = s;\n});\n\nconst pageKeys = bin => Object.keys(bin || {}).sort((a, b) => {\n  const na = Number(String(a).replace(/\\D/g, ''));\n  const nb = Number(String(b).replace(/\\D/g, ''));\n  if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;\n  return String(a).localeCompare(String(b));\n});\n\nreturn $input.all().map(item => {\n  const j = item.json;\n  const split = splitByFile[j.fileName];\n  if (!split || !split.binary) return item;\n  const keys = pageKeys(split.binary);\n  const key = keys[j.page - 1];\n  if (!key) return item;\n  return { json: j, binary: { data: split.binary[key] } };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1296,
+        208
+      ],
+      "id": "ec8cacc6-0201-45d1-986a-c46b5765a066",
+      "name": "Attach Page PDF"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "cf381a79-46e7-4ed4-8b83-ad783e47729f",
+              "leftValue": "={{ $json.fileType }}",
+              "rightValue": "pdf",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1056,
+        320
+      ],
+      "id": "a5296c7d-fc2c-479f-aaea-1444ef702d7d",
+      "name": "Is PDF again?"
+    }
+  ],
+  "connections": {
+    "Watch Drive Inbox": {
+      "main": [
+        [
+          {
+            "node": "Read File Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read File Name": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Is it a PDF?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Collect Page Facts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Sheet Rows": {
+      "main": [
+        [
+          {
+            "node": "Save Notices",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split Parcels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Parcels": {
+      "main": [
+        [
+          {
+            "node": "Save Parcels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Log Row": {
+      "main": [
+        [
+          {
+            "node": "Save Log",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Move to Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Notices": {
+      "main": [
+        [
+          {
+            "node": "Read Parcels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Parcels": {
+      "main": [
+        [
+          {
+            "node": "Read Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Log": {
+      "main": [
+        [
+          {
+            "node": "Build Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Summary": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Prepare Emailed Marks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Emailed Marks": {
+      "main": [
+        [
+          {
+            "node": "Mark as Emailed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it a PDF?": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "PDF-LIB",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Image Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image Page": {
+      "main": [
+        [
+          {
+            "node": "Collect Page Facts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Page Facts": {
+      "main": [
+        [
+          {
+            "node": "Is PDF again?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Notices": {
+      "main": [
+        [
+          {
+            "node": "Parse List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse List": {
+      "main": [
+        [
+          {
+            "node": "Extract One",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract One": {
+      "main": [
+        [
+          {
+            "node": "Attach First Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach First Read": {
+      "main": [
+        [
+          {
+            "node": "Extract Two",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Two": {
+      "main": [
+        [
+          {
+            "node": "Quality Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quality Check": {
+      "main": [
+        [
+          {
+            "node": "Build Sheet Rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Day 12:15 AM": {
+      "main": [
+        [
+          {
+            "node": "Read Notices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Page PDF": {
+      "main": [
+        [
+          {
+            "node": "List Notices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF-LIB": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Attach Page PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is PDF again?": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Attach Page PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": []
+}

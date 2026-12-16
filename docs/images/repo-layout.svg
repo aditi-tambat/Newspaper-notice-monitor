@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" viewBox="0 0 760 556" role="img">
+<title>What is in this repository</title>
+<desc>Three folders and a README. docs holds five diagrams and a sample digest. src holds nine Code node scripts and three prompt files. workflow holds the importable n8n workflow with credentials stripped.</desc>
+<style>
+.d{font:500 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#1f2328}
+.f{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#3d444d}
+.x{font:12px -apple-system,Segoe UI,Helvetica,Arial,sans-serif;fill:#656d76}
+</style>
+<rect width="760" height="556" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+
+<path d="M30 28 h11 l3 4 h10 v12 h-24 z" fill="#1d9e75"/>
+<text class="d" x="52" y="38">docs/</text><text class="x" x="320" y="38">diagrams and a sample digest</text>
+<path d="M52 52 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="f" x="74" y="64">sample-digest.html</text><text class="x" x="320" y="64">built by the real code, invented data</text>
+<path d="M52 78 h11 l3 4 h10 v12 h-24 z" fill="#1d9e75" opacity=".55"/>
+<text class="f" x="74" y="90">images/</text><text class="x" x="320" y="90">five diagrams, one of them animated</text>
+
+<path d="M30 116 h11 l3 4 h10 v12 h-24 z" fill="#7f77dd"/>
+<text class="d" x="52" y="126">src/</text><text class="x" x="320" y="126">the Code nodes, lifted out to be readable</text>
+<path d="M52 140 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="f" x="74" y="152">parse-list.js</text><text class="x" x="320" y="152">groups notices into fives</text>
+<path d="M52 166 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="f" x="74" y="178">quality-check.js</text><text class="x" x="320" y="178">comparison, verification, date repair</text>
+<path d="M52 192 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="f" x="74" y="204">build-summary.js</text><text class="x" x="320" y="204">the daily digest</text>
+<path d="M52 218 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="f" x="74" y="230">build-sheet-rows.js</text><text class="x" x="320" y="230">notice records</text>
+<path d="M52 244 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="f" x="74" y="256">build-log-row.js</text><text class="x" x="320" y="256">per-file processing log</text>
+<path d="M52 270 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="f" x="74" y="282">collect-page-facts.js</text><text class="x" x="320" y="282">page text and tokens for verification</text>
+<path d="M52 296 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="f" x="74" y="308">attach-page-pdf.js</text><text class="x" x="320" y="308">binds each page PDF to its record</text>
+<path d="M52 322 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="f" x="74" y="334">read-file-name.js</text><text class="x" x="320" y="334">date, paper and edition from the filename</text>
+<path d="M52 348 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="f" x="74" y="360">image-page.js</text><text class="x" x="320" y="360">keeps odd pages in the same shape</text>
+<path d="M52 374 h11 l3 4 h10 v12 h-24 z" fill="#7f77dd" opacity=".55"/>
+<text class="f" x="74" y="386">prompts/</text><text class="x" x="320" y="386">what the model is actually asked</text>
+<path d="M74 400 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="f" x="96" y="412">list-notices.txt</text><text class="x" x="320" y="412">find the notices on a page</text>
+<path d="M74 426 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="f" x="96" y="438">extract-one.txt</text><text class="x" x="320" y="438">first reading</text>
+<path d="M74 452 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="f" x="96" y="464">extract-two.txt</text><text class="x" x="320" y="464">second, independent reading</text>
+
+<path d="M30 478 h11 l3 4 h10 v12 h-24 z" fill="#ea8c1f"/>
+<text class="d" x="52" y="488">workflow/</text><text class="x" x="320" y="488">drop straight into n8n</text>
+<path d="M52 502 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="f" x="74" y="514">newspaper-monitor.json</text><text class="x" x="320" y="514">credentials stripped</text>
+
+<path d="M30 528 h11 l5 5 v11 h-16 z" fill="none" stroke="#8c959f" stroke-width="1.2"/>
+<text class="d" x="52" y="540">README.md</text><text class="x" x="320" y="540">this page</text>
+</svg>

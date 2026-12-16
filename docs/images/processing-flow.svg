@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 626" role="img">
+<title>How one newspaper is processed</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9" fill="none" stroke="#878787" stroke-width="1.5"/></marker></defs>
+<style>
+.t{font:14px sans-serif}.ts{font:12px sans-serif}.th{font:500 14px sans-serif}
+.ar{stroke:#878787;stroke-width:1.5;fill:none;marker-end:url(#a)}
+</style>
+<rect x="235" y="40" width="210" height="44" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width=".5"/>
+<text class="th" fill="#2C2C2C" x="340" y="62" text-anchor="middle" dominant-baseline="central">Newspaper arrives</text>
+<line class="ar" x1="340" y1="84" x2="340" y2="110"/>
+<rect x="235" y="114" width="210" height="44" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width=".5"/>
+<text class="th" fill="#2C2C2C" x="340" y="136" text-anchor="middle" dominant-baseline="central">Split into single pages</text>
+<line class="ar" x1="340" y1="158" x2="340" y2="184"/>
+<rect x="210" y="188" width="260" height="56" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width=".5"/>
+<text class="th" fill="#26215C" x="340" y="206" text-anchor="middle" dominant-baseline="central">Find the notices on each page</text>
+<text class="ts" fill="#534AB7" x="340" y="228" text-anchor="middle" dominant-baseline="central">1 AI call per page</text>
+<line class="ar" x1="470" y1="216" x2="486" y2="216"/>
+<rect x="490" y="188" width="150" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width=".5"/>
+<text class="th" fill="#2C2C2C" x="565" y="206" text-anchor="middle" dominant-baseline="central">No notices here</text>
+<text class="ts" fill="#5E5E5E" x="565" y="228" text-anchor="middle" dominant-baseline="central">page stops</text>
+<line class="ar" x1="340" y1="244" x2="340" y2="284"/>
+<rect x="210" y="288" width="260" height="56" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width=".5"/>
+<text class="th" fill="#26215C" x="340" y="306" text-anchor="middle" dominant-baseline="central">Split into groups of 5</text>
+<text class="ts" fill="#534AB7" x="340" y="328" text-anchor="middle" dominant-baseline="central">crowded pages split up</text>
+<line class="ar" x1="340" y1="344" x2="340" y2="358"/>
+<rect x="210" y="362" width="260" height="56" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width=".5"/>
+<text class="th" fill="#26215C" x="340" y="380" text-anchor="middle" dominant-baseline="central">Read each group twice</text>
+<text class="ts" fill="#534AB7" x="340" y="402" text-anchor="middle" dominant-baseline="central">2 AI calls per group</text>
+<line class="ar" x1="340" y1="418" x2="340" y2="432"/>
+<rect x="210" y="436" width="260" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width=".5"/>
+<text class="th" fill="#04342C" x="340" y="454" text-anchor="middle" dominant-baseline="central">Compare the two readings</text>
+<text class="ts" fill="#0F6E56" x="340" y="476" text-anchor="middle" dominant-baseline="central">no AI call</text>
+<path class="ar" d="M340 492 L340 512 L145 512 L145 526"/>
+<line class="ar" x1="340" y1="492" x2="340" y2="526"/>
+<path class="ar" d="M340 492 L340 512 L535 512 L535 526"/>
+<rect x="60" y="530" width="170" height="56" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width=".5"/>
+<text class="th" fill="#173404" x="145" y="548" text-anchor="middle" dominant-baseline="central">Saved clean</text>
+<text class="ts" fill="#3B6D11" x="145" y="570" text-anchor="middle" dominant-baseline="central">no flag</text>
+<rect x="255" y="530" width="170" height="56" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width=".5"/>
+<text class="th" fill="#412402" x="340" y="548" text-anchor="middle" dominant-baseline="central">Saved, flagged</text>
+<text class="ts" fill="#854F0B" x="340" y="570" text-anchor="middle" dominant-baseline="central">needs a human look</text>
+<rect x="450" y="530" width="170" height="56" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width=".5"/>
+<text class="th" fill="#501313" x="535" y="548" text-anchor="middle" dominant-baseline="central">Not saved</text>
+<text class="ts" fill="#A32D2D" x="535" y="570" text-anchor="middle" dominant-baseline="central">failed the checks</text>
+</svg>

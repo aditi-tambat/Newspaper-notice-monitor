@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" viewBox="0 0 740 300" role="img">
+<title>What the verification step reported on one newspaper</title>
+<desc>Of 29 notices found in one eight-page newspaper, all 29 were returned with data and all 29 were read twice and compared. 17 passed every check, 9 were flagged for a human to look at, and 3 were rejected as not being land notices.</desc>
+<style>
+.h{font:500 14px -apple-system,Segoe UI,Helvetica,Arial,sans-serif;fill:#1f2328}
+.l{font:13px -apple-system,Segoe UI,Helvetica,Arial,sans-serif;fill:#1f2328}
+.s{font:12px -apple-system,Segoe UI,Helvetica,Arial,sans-serif;fill:#656d76}
+.n{font:500 13px -apple-system,Segoe UI,Helvetica,Arial,sans-serif;fill:#1f2328}
+</style>
+<text class="h" x="20" y="28">One eight-page newspaper, 29 notices found</text>
+
+<text class="l" x="20" y="72">Returned with data</text>
+<rect x="210" y="60" width="400" height="16" rx="3" fill="#eaeef2"/>
+<rect x="210" y="60" width="400" height="16" rx="3" fill="#2f8f4e"/>
+<text class="n" x="620" y="72" dominant-baseline="middle">29 of 29 &#183; 100%</text>
+
+<text class="l" x="20" y="108">Read twice and compared</text>
+<rect x="210" y="96" width="400" height="16" rx="3" fill="#eaeef2"/>
+<rect x="210" y="96" width="400" height="16" rx="3" fill="#2f8f4e"/>
+<text class="n" x="620" y="108" dominant-baseline="middle">29 of 29 &#183; 100%</text>
+
+<line x1="20" y1="140" x2="680" y2="140" stroke="#d8dee4" stroke-width="1"/>
+<text class="s" x="20" y="164">How those 29 were classified</text>
+
+<text class="l" x="20" y="200">Passed every check</text>
+<rect x="210" y="188" width="400" height="16" rx="3" fill="#eaeef2"/>
+<rect x="210" y="188" width="234" height="16" rx="3" fill="#2f8f4e"/>
+<text class="n" x="620" y="200" dominant-baseline="middle">17 &#183; 59%</text>
+
+<text class="l" x="20" y="232">Flagged for a human</text>
+<rect x="210" y="220" width="400" height="16" rx="3" fill="#eaeef2"/>
+<rect x="210" y="220" width="124" height="16" rx="3" fill="#bf8700"/>
+<text class="n" x="620" y="232" dominant-baseline="middle">9 &#183; 31%</text>
+
+<text class="l" x="20" y="264">Rejected, not saved</text>
+<rect x="210" y="252" width="400" height="16" rx="3" fill="#eaeef2"/>
+<rect x="210" y="252" width="41" height="16" rx="3" fill="#8c959f"/>
+<text class="n" x="620" y="264" dominant-baseline="middle">3 &#183; 10%</text>
+</svg>

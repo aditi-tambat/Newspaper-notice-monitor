@@ -1,0 +1,69 @@
+=You extract structured data from the land and property notices printed on the attached newspaper page (PDF).
+
+This is page {{ $json.page }} of {{ $json.pageCount }} of {{ $json.newspaper }}, {{ $json.edition }} edition, dated {{ $json.editionDate }}. The attached PDF contains ONLY this one page. The text may be Marathi, Hindi or English.
+
+A list made earlier found {{ $json.noticesOnPage }} notice(s) on this page in total. You are being asked for {{ $json.noticeCount }} of them — these ones, in this order:
+{{ $json.noticeBrief }}
+
+YOUR TASK: find each of those {{ $json.noticeCount }} notices on the page and read it in full.
+
+Any other notice printed on this page is being read separately by another pass. IGNORE every notice that is not in the list above — do not return it, and do not let it change what you read from the ones that are.
+
+COUNT RULE — this matters more than anything else below.
+Return EXACTLY {{ $json.noticeCount }} objects, in the SAME ORDER as the list above.
+Object number 1 is list item 1, object number 2 is list item 2, and so on.
+Never merge two notices into one object. Never stop early because the notices look repetitive — they often are, and each one is a different plot and a different person.
+If you genuinely cannot find list item number N on the page, still return an object in its place with "found": false, so that the count never changes.
+
+DATE RULE — read every date digit by digit, never from the shape of the whole number.
+
+This newspaper's own date is {{ $json.editionDate }}.
+
+In printed Marathi, ४ (4) and ६ (6) look alike, and १ (1) and २ (2) look alike. The year is where this costs most: २०२६ misread as २०२४, or २०२४ misread as २०१४.
+
+A notice printed in this paper almost always carries a date within a few weeks of {{ $json.editionDate }}. If the year you have read puts the date more than a month away from {{ $json.editionDate }}, go back and re-check that digit before you answer.
+
+Genuine old dates do exist — a court hearing listed from a past year, a past event being referred to. Do NOT change those. Only re-check when the day and month sit close to {{ $json.editionDate }} but the year does not.
+Write important_date as DD/MM/YYYY — day first, then month, then the four-digit year.
+
+RULES:
+1. Read each notice on its own, matching it by its heading, village, advocate, phone and opening words from the list. Never take a name, number or phone from a neighbouring notice. Several notices on this page look almost the same, so check the advocate and the village before you copy anything.
+2. Use ONLY what is printed in the notice. If something is not printed, use null. NEVER guess or fill in a likely value.
+3. Copy numbers EXACTLY as printed (survey, hissa, gat, plot, CTS numbers, areas, dates, phone numbers). Do not convert units. Do not round.
+4. Copy names of people, villages and places exactly as printed, in the same script. Read each letter of every name carefully, because names are easy to misread.
+5. If a notice lists several land parcels, put EACH one as a separate item in that notice's "parcels". A table row is ONE parcel. "भूमापन क्रमांक / सर्व्हे नंबर / गट नंबर" is the survey or gat number. "खाते क्रमांक" (khata / account number) is NOT a survey number: never put it in survey_no. If one survey number has several khata rows, repeat that survey number in each parcel and give each its own area. If a column is headed "हिस्सा नंबर/प्लॉट नंबर", put its value in hissa_no.
+6. "owner_seller", "buyer_client", "advocate_name" must be real names only. Phrases like "my client", "आमचे अशील" are NOT names, so use null.
+7. "objection_days" is a number only if the notice says objections within N days, otherwise null.
+8. "important_date" is the date printed on the notice. Look at BOTH the top (दि. ...) and the bottom (दिनांक / तारीख / ता.) of the notice and use whichever is printed, otherwise null.
+9. Never copy Aadhaar, PAN or bank account numbers.
+
+Return ONLY this JSON object, no other text:
+{
+  "notices": [
+    {
+      "index": 1,
+      "found": true,
+      "headline": null,
+      "summary": null,
+      "notice_type": null,
+      "district": null,
+      "taluka": null,
+      "village": null,
+      "owner_seller": null,
+      "buyer_client": null,
+      "company_developer": null,
+      "govt_authority": null,
+      "project_name": null,
+      "advocate_name": null,
+      "contact_phone": null,
+      "address": null,
+      "important_date": null,
+      "objection_days": null,
+      "parcels": [
+        {"survey_no": null, "hissa_no": null, "gat_no": null, "plot_no": null, "cts_no": null, "area": null, "area_unit": null}
+      ],
+      "confidence": 0.0
+    }
+  ]
+}
+One object per notice, {{ $json.noticeCount }} in total. "summary" is 1 or 2 short sentences in simple English. "confidence" is a number between 0 and 1.

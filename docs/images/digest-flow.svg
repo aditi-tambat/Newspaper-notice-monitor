@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 358" role="img">
+<title>How the daily digest is built</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9" fill="none" stroke="#878787" stroke-width="1.5"/></marker></defs>
+<style>.ts{font:12px sans-serif}.th{font:500 14px sans-serif}.ar{stroke:#878787;stroke-width:1.5;fill:none;marker-end:url(#a)}</style>
+<rect x="245" y="40" width="190" height="44" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width=".5"/>
+<text class="th" fill="#2C2C2C" x="340" y="62" text-anchor="middle" dominant-baseline="central">Early each morning</text>
+<line class="ar" x1="340" y1="84" x2="340" y2="110"/>
+<rect x="215" y="114" width="250" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width=".5"/>
+<text class="th" fill="#2C2C2C" x="340" y="132" text-anchor="middle" dominant-baseline="central">Read the day's new notices</text>
+<text class="ts" fill="#5E5E5E" x="340" y="154" text-anchor="middle" dominant-baseline="central">not yet sent</text>
+<line class="ar" x1="340" y1="170" x2="340" y2="196"/>
+<rect x="195" y="200" width="290" height="56" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width=".5"/>
+<text class="th" fill="#26215C" x="340" y="218" text-anchor="middle" dominant-baseline="central">Build the digest</text>
+<text class="ts" fill="#534AB7" x="340" y="240" text-anchor="middle" dominant-baseline="central">flagged items marked for checking</text>
+<line class="ar" x1="340" y1="256" x2="340" y2="282"/>
+<rect x="230" y="286" width="220" height="44" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width=".5"/>
+<text class="th" fill="#2C2C2C" x="340" y="308" text-anchor="middle" dominant-baseline="central">Emailed to recipients</text>
+</svg>
